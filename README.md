@@ -28,6 +28,19 @@ cd skills
 |-------|-------------|
 | [filament-v5](skills/filament-v5/SKILL.md) | Filament v5 namespaces, form fields, schema layouts, actions, table, infolist, blade components. Auto-triggers when editing `app/Filament/` or importing `Filament\` namespace. |
 
+### Why filament-v5 exists
+
+Claude writes broken Filament code out of the box. Three structural reasons:
+
+**1. Training data is overwhelmingly Filament v2/v3.**
+Filament v5 was in alpha/beta for most of the period when training data was collected. Stack Overflow, blog posts, YouTube tutorials, and GitHub repos are full of v3 examples. Claude generates code that *looks* correct because it matches v3 patterns — but PHP throws `Class not found` because those classes don't exist at those namespaces in v5.
+
+**2. Some API exists in v5 but with different constraints.**
+This is worse than a wrong namespace — the method *is* there, but requires a different base class or contract. Example: `->tenantProfile(AnyPage::class)` worked in v3; in v5 it silently accepts any class but throws `BadMethodCallException: getLabel does not exist` at runtime because the page must extend `EditTenantProfile`. Training data shows the v3 pattern as valid, so Claude reproduces it confidently.
+
+**3. Claude doesn't verify vendor files before writing code.**
+Without the skill, Claude reaches for memorized patterns instead of reading `vendor/filament/` to check actual method signatures and base class requirements. The skill enforces a "grep the codebase first" rule and documents the v5-specific gotchas that are invisible in training data.
+
 ## Adding a skill
 
 1. Create `skills/<skill-name>/SKILL.md` with frontmatter `name` and `description`.

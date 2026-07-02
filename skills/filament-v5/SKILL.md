@@ -15,11 +15,15 @@ This project uses **Filament v5.0** with **Livewire 3.6.4**.
 | Layout (Section, Grid, Tabs, Fieldset) | `Filament\Schemas\Components\*` |
 | Get utility (Schemas context) | `Filament\Schemas\Components\Utilities\Get` |
 | Infolist entries | `Filament\Infolists\Components\*` |
-| Actions | `Filament\Actions\*` |
+| Actions (ALL — header, table, form, suffix/prefix) | `Filament\Actions\*` |
+| BulkAction / BulkActionGroup / DeleteBulkAction | `Filament\Actions\BulkAction` / `BulkActionGroup` / `DeleteBulkAction` |
+| suffixAction / prefixAction | `Filament\Actions\Action` |
 | Navigation | `Filament\Navigation\*` |
 | Clusters | `Filament\Clusters\Cluster` |
-| BulkAction | `Filament\Actions\BulkAction` |
-| suffixAction / prefixAction | `Filament\Actions\Action` |
+| Icons (type-safe enum) | `Filament\Support\Icons\Heroicon` |
+| Operation (form conditions) | `Filament\Support\Enums\Operation` |
+
+**❌ `Filament\Tables\Actions\*` does NOT exist in v5** — this entire sub-namespace was removed. Every class that was there is now under `Filament\Actions\*`.
 
 **Before writing ANY Filament code**: grep existing codebase for similar patterns and copy the namespace imports.
 
@@ -158,6 +162,19 @@ public function adminUser(): mixed
 8. **Repeater with BelongsToMany** — `Repeater::make()->relationship()` does NOT work. Use `CheckboxList` or `Select::make()->multiple()->relationship()`.
 9. **`->grid()` vs `->columns()` on Repeater/RepeatableEntry** — `->grid(2)` arranges **items** in 2 columns; `->columns(2)` arranges **fields inside** each item.
 10. **Top-level Grid at 50% width** — always add `->columnSpanFull()` to top-level layout components in resource forms.
+11. **`->tenantProfile()` requires `EditTenantProfile`, not `Page`**
+12. **Table action method names changed in v5** — `actions()` is gone; the v5 methods are:
+    - `->recordActions([...])` — per-row actions (replaces old `->actions()`)
+    - `->bulkActions([...])` — bulk actions (wraps in BulkActionGroup)
+    - `->groupedBulkActions([...])` — new: multiple bulk actions, auto-wrapped in a group
+    - `->toolbarActions([...])` — new: toolbar actions (create, import, export buttons)
+13. **Action modal forms use `->schema()` not `->form()`** — `->form()` still works as an alias but `->schema()` is the v5-native API. Use `->schema([...])` in all new code.
+14. **`Heroicon` enum for type-safe icons** — instead of string `'heroicon-o-home'`, use `Heroicon::OutlinedHome` from `Filament\Support\Icons\Heroicon`. Both work; enum gives IDE completion and refactor safety.
+15. **`Operation` enum for conditional form logic** — instead of `$operation === 'create'`, use `Operation::Create` from `Filament\Support\Enums\Operation`:
+    ```php
+    use Filament\Support\Enums\Operation;
+    TextInput::make('slug')->visibleOn(Operation::Create)
+    ``` — `->tenantProfile(MyPage::class)` fails with `BadMethodCallException: getLabel does not exist` if `MyPage` extends `Filament\Pages\Page`. The tenant profile page MUST extend `Filament\Pages\Tenancy\EditTenantProfile` and implement `public static function getLabel(): string`. If you just want a link in the tenant menu, use `->tenantMenuItems([Action::make(...)->url(...)])` instead.
 
 ## Safety Rules
 

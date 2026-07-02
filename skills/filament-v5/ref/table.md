@@ -59,6 +59,31 @@ BooleanColumn::make('is_active')   // alias for IconColumn->boolean()
 ->tooltip('More info')
 ```
 
+## Table Action Methods — v5 Names
+
+```php
+$table
+    ->recordActions([           // per-row actions (replaces old ->actions())
+        ActionGroup::make([
+            ViewAction::make(),
+            EditAction::make(),
+            DeleteAction::make(),
+        ]),
+    ])
+    ->groupedBulkActions([      // bulk actions, auto-wrapped in a dropdown group
+        DeleteBulkAction::make(),
+        BulkAction::make('archive')->action(fn ($records) => ...),
+    ])
+    ->toolbarActions([          // toolbar (header) actions — create, import, export
+        CreateAction::make(),
+        ImportAction::make()->importer(PostImporter::class),
+        ExportAction::make()->exporter(PostExporter::class),
+    ])
+```
+
+`->bulkActions([...])` still works and accepts `BulkActionGroup::make([...])` manually.
+`->toolbarActions()` replaces defining header actions on the ListRecords page when using simple resources.
+
 ## Filters — `Filament\Tables\Filters`
 
 ```php

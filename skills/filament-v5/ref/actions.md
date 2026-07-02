@@ -1,5 +1,7 @@
 # Actions — `Filament\Actions`
 
+> **All actions live in `Filament\Actions\*`** — `Filament\Tables\Actions\*` and `Filament\Forms\Actions\*` do not exist in v5.
+
 ## Action
 ```php
 Action::make('create')
@@ -73,9 +75,12 @@ Action::make('delete')
 ```
 
 ## Action Modals
+
+> **v5: use `->schema()` not `->form()`** — `->form()` is a backwards-compat alias; `->schema()` is the v5-native API.
+
 ```php
 Action::make('create')
-    ->form([
+    ->schema([                  // ✓ v5 — use ->schema()
         TextInput::make('name')->required(),
         Select::make('status')->options([...]),
     ])

@@ -182,3 +182,11 @@ public function adminUser(): mixed
 - If CodeRabbit suggests Filament namespace changes, VERIFY with vendor files first.
 - On Windows, `shell_exec` with `%` in args fails — use `Process::run()` with array args instead.
 - When plucking IDs from BelongsToMany, use `->allRelatedIds()` instead of `->pluck('table_name.id')`.
+- Override `getEloquentQuery()` in Resource to eager-load relationships and prevent N+1 on List/Table pages:
+  ```php
+  public static function getEloquentQuery(): Builder
+  {
+      return parent::getEloquentQuery()->with(['category', 'tags']);
+  }
+  ```
+- **Never run `filament:cache-components` in local dev** — new components won't be discovered until cache is cleared.

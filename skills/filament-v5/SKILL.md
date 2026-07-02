@@ -1,0 +1,167 @@
+---
+name: filament-v5
+description: "Filament v5 namespaces, widget registration, Livewire URL sync, and debugging patterns. TRIGGER — invoke BEFORE writing any code — whenever: a file in app/Filament/ is touched; code imports Filament\\ namespace; the user explicitly says 'Filament' or names a Filament-specific class (Panel, Resource, Schema, Infolist, FilamentAction). Do NOT trigger on generic Laravel forms/tables in projects without Filament. Filament v5 has breaking namespace changes vs v3/v4 — training-data assumptions are WRONG."
+---
+
+# Filament v5 Conventions
+
+This project uses **Filament v5.0** with **Livewire 3.6.4**.
+
+## Namespace Map
+
+| What | Namespace |
+|------|-----------|
+| Form inputs (Select, TextInput, etc.) | `Filament\Forms\Components\*` |
+| Layout (Section, Grid, Tabs, Fieldset) | `Filament\Schemas\Components\*` |
+| Get utility (Schemas context) | `Filament\Schemas\Components\Utilities\Get` |
+| Infolist entries | `Filament\Infolists\Components\*` |
+| Actions | `Filament\Actions\*` |
+| Navigation | `Filament\Navigation\*` |
+| Clusters | `Filament\Clusters\Cluster` |
+| BulkAction | `Filament\Actions\BulkAction` |
+| suffixAction / prefixAction | `Filament\Actions\Action` |
+
+**Before writing ANY Filament code**: grep existing codebase for similar patterns and copy the namespace imports.
+
+## Reference Files
+
+Detailed API docs are in external files — Read them when you need exact method signatures or parameter lists:
+
+| Area | File |
+|------|------|
+| Schema layouts (Grid, Section, Tabs, Wizard, Flex) | `ref/schema-layouts.md` |
+| Form fields (TextInput, Select, Repeater, Builder, etc.) | `ref/form-fields.md` |
+| Infolist entries (TextEntry, ImageEntry, RepeatableEntry) | `ref/infolist.md` |
+| Actions, BulkActions, Notifications, modals | `ref/actions.md` |
+| Table columns and filters | `ref/table.md` |
+| Navigation, NavigationGroup, Clusters | `ref/navigation.md` |
+| Blade components, widget templates, widget registration | `ref/blade.md` |
+
+---
+
+## Livewire URL Sync Debugging
+
+When URL query parameters don't affect component state (or vice versa):
+
+1. Check if property has `#[Url]` attribute in vendor files
+2. Filament's `$tableFilters` does NOT have `#[Url]` by default
+3. Override property with `#[Url]` attribute:
+   ```php
+   use Livewire\Attributes\Url;
+
+   #[Url]
+   public ?array $tableFilters = null;
+   ```
+
+**Data flow:** `URL query string → Livewire #[Url] → Component property → Filament filter → Database query`
+
+**DO NOT:** Change filter types hoping it fixes URL sync. Guess solutions without tracing the data flow.
+
+---
+
+## Schema Layout — Key Gotcha (Grid at 50% width)
+
+Resource page forms default to `columns(2)`. A top-level `Grid::make(N)` or `Section` takes only **1 of those 2 columns** — renders at 50% width.
+
+Fix: add `->columnSpanFull()` to every top-level layout component.
+
+```php
+Grid::make(3)
+    ->columnSpanFull()
+    ->schema([
+        Section::make('Left')->columnSpan(2)->schema([...]),
+        Group::make()->columnSpan(1)->schema([
+            Section::make('Top-right')->schema([...]),
+            Section::make('Bottom-right')->schema([...]),
+        ]),
+    ]),
+```
+
+House style: **integer `columnSpan(N)`**, never responsive-array form. See `ref/schema-layouts.md` for full layout docs.
+
+---
+
+## Debugging Filament 500 Errors
+
+### What the debug context shows
+
+Laravel/Telescope on a 500 shows: request headers, cookies, route context (controller, middleware, params), and database queries. This tells you **what page failed and what queries ran** — but NOT the error itself (see Telescope → Exceptions tab or `storage/logs/laravel.log`).
+
+### Placeholder::content() closures fail silently as a 500
+
+`Placeholder::make()->content(fn ($livewire) => view(...))` runs **during form hydration**, not on demand. Any exception in the view (or in methods it calls) kills the entire page with a 500, with no Filament error boundary.
+
+Safe pattern — always guard before passing `$livewire` to a view:
+```php
+Placeholder::make('tokens')
+    ->content(fn ($livewire) => $livewire->record
+        ? view('filament.client-tokens', ['livewire' => $livewire])
+        : '')
+    ->columnSpanFull()
+```
+
+Inside the view, always use null-safe:
+```php
+// ❌ NPE if $adminUser is null
+$tokens = $livewire->adminUser()->tokens()->get();
+
+// ✓ safe
+$tokens = $livewire->adminUser()?->tokens()->latest()->limit(50)->get() ?? collect();
+```
+
+### `hiddenOn('create')` does NOT prevent closure evaluation
+
+Closures in `->content()`, `->options()`, `->visible()` may be evaluated during Livewire hydration even if the surrounding Tab/Section is hidden. Always guard against null record:
+```php
+->content(fn ($livewire) => $livewire->record
+    ? view('filament.tokens', ['livewire' => $livewire])
+    : '')
+```
+
+### Static option methods run on every render
+
+`localeOptions()` (or any static method in `->schema([])`) runs on **every form render**, regardless of which tab is active. If `Locale::getAllOrdered()` throws, the whole EditRecord page 500s. Wrap in try-catch or cache externally if the data source can fail.
+
+### Memoization sentinel pattern for EditRecord
+
+When a method queries the DB and is called from both the form view AND Livewire actions, memoize with a `false` sentinel:
+
+```php
+private mixed $cachedAdminUser = false; // false = not queried yet; null = queried, not found
+
+public function adminUser(): mixed
+{
+    if ($this->cachedAdminUser === false) {
+        $this->cachedAdminUser = $this->record->users()
+            ->whereHas('roles', fn ($q) => $q->where('name', 'Admin'))
+            ->oldest('id')
+            ->first();
+    }
+
+    return $this->cachedAdminUser;
+}
+```
+
+`null !== false` so the check correctly distinguishes "not yet queried" from "queried but not found".
+
+---
+
+## Common Form Mistakes — AVOID THESE
+
+1. **Wrong namespace for layout** — `Grid`, `Section`, `Tabs`, `Fieldset`, `Flex`, `Split` → `Filament\Schemas\Components\*`, NOT `Filament\Forms\Components\*`.
+2. **Wrong namespace for Actions** — `Filament\Forms\Components\Actions\Action` does NOT exist in v5. Use `Filament\Actions\Action` everywhere.
+3. **`Filament\Tables\Actions\Action` does NOT exist** — use `Filament\Actions\Action` for ALL actions.
+4. **`modifyStateUsing()` does NOT exist in v5** — use model mutators or `->afterStateUpdated()`.
+5. **Empty string as option key** — `['' => '── Separator ──']` can be selected. Use `['__separator__' => '── Other ──']` + `->disableOptionWhen(fn ($value) => $value === '__separator__')`.
+6. **Static cache in dynamic closures** — `static $cache` in `->options()` persists across Livewire re-renders. Never use when result depends on record state.
+7. **`$livewire->record` is null on create forms** — always use `$livewire->record?->` with null-safe operator.
+8. **Repeater with BelongsToMany** — `Repeater::make()->relationship()` does NOT work. Use `CheckboxList` or `Select::make()->multiple()->relationship()`.
+9. **`->grid()` vs `->columns()` on Repeater/RepeatableEntry** — `->grid(2)` arranges **items** in 2 columns; `->columns(2)` arranges **fields inside** each item.
+10. **Top-level Grid at 50% width** — always add `->columnSpanFull()` to top-level layout components in resource forms.
+
+## Safety Rules
+
+- NEVER change working Filament code without checking vendor parent class signature first.
+- If CodeRabbit suggests Filament namespace changes, VERIFY with vendor files first.
+- On Windows, `shell_exec` with `%` in args fails — use `Process::run()` with array args instead.
+- When plucking IDs from BelongsToMany, use `->allRelatedIds()` instead of `->pluck('table_name.id')`.

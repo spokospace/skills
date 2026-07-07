@@ -27,6 +27,8 @@ cd skills
 | Skill | Description |
 |-------|-------------|
 | [filament-v5](skills/filament-v5/SKILL.md) | Filament v5 namespaces, form fields, schema layouts, actions, table, infolist, blade components. Auto-triggers when editing `app/Filament/` or importing `Filament\` namespace. |
+| [laravel-review](skills/laravel-review/SKILL.md) | Multi-agent code review for Laravel + Filament v5 + Livewire 4 stacks. Six parallel specialist agents (migrations, eloquent, filament, security, php-modern, frontend-livewire) with checklists harvested from real Copilot/CodeRabbit findings on production codebases. Run before commit/PR. |
+| [frontend-review](skills/frontend-review/SKILL.md) | Multi-agent code review for Vue/React/Astro frontend stacks. Four parallel specialist agents (a11y, frontend-quality, layout-perf, test-coverage) covering Astro SSG traps, drawer/modal patterns, breakpoint gaps, and Playwright VRT hygiene. Run before commit/PR. |
 
 ### Why filament-v5 exists
 

@@ -1,8 +1,8 @@
-# <img height="30" style="height:30px" src="https://github.spoko.space/icon?name=sparkles&color=0d87cd" align="absmiddle" /> spokospace/skills
+# <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=sparkles&color=0d87cd" align="absmiddle" /> spokospace/skills
 
 Claude Code skills for the spokospace stack.
 
-## <img height="30" style="height:30px" src="https://github.spoko.space/icon?name=download&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Install
+## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=download&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Install
 
 As a Claude Code plugin (recommended). The repository is a plugin marketplace with one plugin, `spoko`,
 that carries every skill below; they are invoked as `/spoko:<skill>`, e.g. `/spoko:qa-screenshots`.
@@ -44,14 +44,14 @@ cd skills
 ./install.ps1       # Windows
 ```
 
-## <img height="30" style="height:30px" src="https://github.spoko.space/icon?name=list&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Skills
+## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=list&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Skills
 
 | Skill&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description |
 |-------|-------------|
-| <img height="24" style="height:24px" src="https://github.spoko.space/icon?name=Laravel&color=FF2D20" align="absmiddle" /> [filament-v5](skills/filament-v5/SKILL.md) | Filament v5 namespaces, form fields, schema layouts, actions, table, infolist, blade components. Auto-triggers when editing `app/Filament/` or importing `Filament\` namespace. |
-| <img height="24" style="height:24px" src="https://github.spoko.space/icon?name=PHP&color=777BB4" align="absmiddle" /> [laravel-review](skills/laravel-review/SKILL.md) | Multi-agent code review for Laravel + Filament v5 + Livewire 4 stacks. Six parallel specialist agents (migrations, eloquent, filament, security, php-modern, frontend-livewire) with checklists harvested from real Copilot/CodeRabbit findings on production codebases. Run before commit/PR. |
-| <img height="24" style="height:24px" src="https://github.spoko.space/icon?name=Vue&color=42B883" align="absmiddle" /> [frontend-review](skills/frontend-review/SKILL.md) | Multi-agent code review for Vue/React/Astro frontend stacks. Four parallel specialist agents (a11y, frontend-quality, layout-perf, test-coverage) covering Astro SSG traps, drawer/modal patterns, breakpoint gaps, and Playwright VRT hygiene. Run before commit/PR. |
-| <img height="24" style="height:24px" src="https://github.spoko.space/icon?name=Playwright&color=2EAD33" align="absmiddle" /> [qa-screenshots](skills/qa-screenshots/SKILL.md) | Before/after visual regression check for a web change: full-page and focus screenshots at 375, 768 and 1440 px, axe (WCAG 2.0/2.1 A+AA), a pixel diff that separates the changed element (FOCUS) from the rest of the page, and evidence pushed to a `qa-evidence/<issue>` tag with a ready "Screenshots" section for the PR. Bundled scripts with pinned Playwright, axe and pixelmatch; works with a container Chromium (`CHROME_PATH`) or a local Chrome. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Laravel&color=FF2D20" align="absmiddle" /> [filament-v5](skills/filament-v5/SKILL.md) | Filament v5 namespaces, form fields, schema layouts, actions, table, infolist, blade components. Auto-triggers when editing `app/Filament/` or importing `Filament\` namespace. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=PHP&color=777BB4" align="absmiddle" /> [laravel-review](skills/laravel-review/SKILL.md) | Multi-agent code review for Laravel + Filament v5 + Livewire 4 stacks. Six parallel specialist agents (migrations, eloquent, filament, security, php-modern, frontend-livewire) with checklists harvested from real Copilot/CodeRabbit findings on production codebases. Run before commit/PR. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Vue&color=42B883" align="absmiddle" /> [frontend-review](skills/frontend-review/SKILL.md) | Multi-agent code review for Vue/React/Astro frontend stacks. Four parallel specialist agents (a11y, frontend-quality, layout-perf, test-coverage) covering Astro SSG traps, drawer/modal patterns, breakpoint gaps, and Playwright VRT hygiene. Run before commit/PR. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Playwright&color=2EAD33" align="absmiddle" /> [qa-screenshots](skills/qa-screenshots/SKILL.md) | Before/after visual regression check for a web change: full-page and focus screenshots at 375, 768 and 1440 px, axe (WCAG 2.0/2.1 A+AA), a pixel diff that separates the changed element (FOCUS) from the rest of the page, and evidence pushed to a `qa-evidence/<issue>` tag with a ready "Screenshots" section for the PR. Bundled scripts with pinned Playwright, axe and pixelmatch; works with a container Chromium (`CHROME_PATH`) or a local Chrome. |
 
 ### Why filament-v5 exists
 
@@ -72,7 +72,7 @@ Generic code-review prompts produce generic findings. `laravel-review` and `fron
 
 Both share the same pipeline: detect the stack (version manifest from `composer.json` / `package.json`) → capture the diff → fan out parallel specialist agents, each getting the full diff plus exactly one domain checklist from `ref/` → apply fixes by severity (Critical/High automatically, Medium as proposed diffs, Low listed). Agent rosters and the per-domain checklists live in each skill's `SKILL.md` and `ref/` directory; `laravel-review` delegates Filament namespace authority to the `filament-v5` skill.
 
-## <img height="30" style="height:30px" src="https://github.spoko.space/icon?name=plus&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Adding a skill
+## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=plus&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Adding a skill
 
 1. Create `skills/<skill-name>/SKILL.md` with frontmatter `name` and `description`.
 2. Add reference files under `skills/<skill-name>/ref/` if needed.

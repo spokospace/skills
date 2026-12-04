@@ -84,9 +84,12 @@ instead; say so in the PR.
 
 ## Notes
 
-- Shots wait for lazy content (the page is scrolled once), remove the Google consent banner and use reduced motion.
-- Heights are compared too: content above FOCUS is aligned to the top, content below FOCUS to FOCUS's bottom edge,
-  so a FOCUS that grows does not count as a change everywhere under it.
+- Shots wait for lazy content (the page is scrolled once, at most 30 000 px for feeds that keep loading), remove the
+  Google consent banner and use reduced motion.
+- Everything outside FOCUS is compared: content above FOCUS aligned to the top, the columns beside it, content below
+  it aligned to FOCUS's bottom edge (so a FOCUS that grows does not count as a change everywhere under it), and rows
+  that exist in only one screenshot beyond FOCUS's own growth (content added or removed) count as changed.
+- Pages are paired by path and query, never by host, so a dev server and production compare with each other.
 - Evidence lives under a tag, not a branch: it survives the merge, starts no build and keeps PR images working.
 - The runtime (`playwright-core`, `@axe-core/playwright`, `pixelmatch`, `pngjs`) is pinned in
   `scripts/package.json`; `qa.sh` reinstalls it into the cache when that file changes.

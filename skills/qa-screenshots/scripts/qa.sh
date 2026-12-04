@@ -14,12 +14,15 @@ QA_HOME=${QA_HOME:-"$HOME/.cache/qa-screenshots"}
 export QA_HOME
 
 # The skill directory may be read-only (plugin cache) and ESM ignores NODE_PATH, so the scripts run from a cache
-# copy next to their node_modules. Reinstalled when package.json changes.
+# copy next to their node_modules. Reinstalled when package.json changes; installed.json is written only after a
+# successful install, so a failed one is retried on the next run.
 setup() {
   mkdir -p "$QA_HOME"
-  if ! cmp -s "$SRC/package.json" "$QA_HOME/package.json" || [ ! -d "$QA_HOME/node_modules" ]; then
+  if ! cmp -s "$SRC/package.json" "$QA_HOME/installed.json" || [ ! -d "$QA_HOME/node_modules" ]; then
+    rm -f "$QA_HOME/installed.json"
     cp "$SRC/package.json" "$QA_HOME/package.json"
     (cd "$QA_HOME" && npm install --omit=dev --no-audit --no-fund --loglevel=error) >&2
+    cp "$SRC/package.json" "$QA_HOME/installed.json"
   fi
   cp "$SRC"/*.mjs "$QA_HOME/"
 }

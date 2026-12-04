@@ -6,10 +6,20 @@
 import { chromium } from 'playwright-core';
 import { AxeBuilder } from '@axe-core/playwright';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const WIDTHS = [375, 768, 1440];
-// The slug is the path only, so shots of the same page from a dev server and from production pair up in qa-diff.
-const slugOf = (url) => new URL(url).pathname.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home';
+const SCROLL_LIMIT = 30000; // px; a feed that keeps loading more content must not keep the browser (and the lock) forever
+// The slug is built from path and query without the host, so shots of the same page from a dev server and from
+// production pair up in qa-diff. A plain path (letters, digits, -, /) maps one to one: / becomes _ (/a-b/ -> a-b,
+// /a/b/ -> a_b). Anything else (a query, %-encoded or other characters) gets a hash of path + query appended,
+// e.g. /list?page=2 -> list-h1f2e3d4c.
+const slugOf = (url) => {
+  const { pathname, search } = new URL(url);
+  const trim = (s) => s.replace(/^_+|_+$/g, '') || 'home';
+  if (/^[a-z0-9/-]*$/i.test(pathname) && !search) return trim(pathname.replace(/\//g, '_'));
+  return `${trim(pathname.replace(/[^a-z0-9-]+/gi, '_'))}-h${createHash('sha1').update(pathname + search).digest('hex').slice(0, 8)}`;
+};
 
 const [out, tag, ...urls] = process.argv.slice(2);
 if (!out || !tag || !urls.length) {
@@ -37,13 +47,16 @@ try {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
       const page = await context.newPage();
       await page.goto(url, { waitUntil: 'load', timeout: 60000 });
-      await page.evaluate(async () => { // reveals content loaded on scroll
-        for (let y = 0; y < document.body.scrollHeight; y += 500) {
+      const capped = await page.evaluate(async (limit) => { // reveals content loaded on scroll
+        let y = 0;
+        for (; y < document.body.scrollHeight && y < limit; y += 500) {
           window.scrollTo(0, y);
           await new Promise((r) => setTimeout(r, 150));
         }
         window.scrollTo(0, 0);
-      });
+        return y >= limit;
+      }, SCROLL_LIMIT);
+      if (capped) console.warn(`${tag} ${url} @${width}: page still growing at ${SCROLL_LIMIT} px, scrolled no further`);
       await page.waitForTimeout(1000);
       await page.evaluate(() => { // Google consent banner (production) covers the page: removed, no consent chosen
         document.querySelectorAll('.fc-consent-root').forEach((e) => e.remove());
@@ -62,9 +75,12 @@ try {
       await page.screenshot({ path: `${out}/${tag}-${slug}-${width}.png`, fullPage: true, mask });
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       meta[url].widths[width] = { height, focus: box };
+      const crop = `${out}/${tag}-${slug}-${width}-focus.png`;
       if (box) {
         await focus.scrollIntoViewIfNeeded();
-        await focus.screenshot({ path: `${out}/${tag}-${slug}-${width}-focus.png`, mask });
+        await focus.screenshot({ path: crop, mask });
+      } else {
+        fs.rmSync(crop, { force: true }); // a crop left by an earlier run must not stand in for this one
       }
       if (width === 1440) {
         const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

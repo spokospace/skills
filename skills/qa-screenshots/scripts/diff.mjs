@@ -27,9 +27,10 @@ const focusBox = (tag, slug, width) => {
 };
 
 /** Pixels that differ between two equally sized windows of a and b (rows y0a.. and y0b.., columns x0..x0+w, h rows). */
-function compare(a, b, y0a, y0b, w, h, out, x0 = 0) {
+function compare(a, b, y0a, y0b, w, h, { x0 = 0, out } = {}) {
   if (w <= 0 || h <= 0) return { diff: 0, total: 0 };
   const crop = (img, y0) => {
+    if (x0 === 0 && w === img.width) return img.data.subarray(y0 * w * 4, (y0 + h) * w * 4); // full rows: no copy
     const buf = Buffer.alloc(w * h * 4);
     for (let y = 0; y < h; y++) img.data.copy(buf, y * w * 4, ((y0 + y) * img.width + x0) * 4, ((y0 + y) * img.width + x0 + w) * 4);
     return buf;
@@ -60,33 +61,30 @@ for (const file of fs.readdirSync(dir).sort()) {
   const w = Math.min(a.width, b.width);
   const fa = focusBox(before, slug, width);
   const fb = focusBox(after, slug, width);
-  const parts = [];
-  let unmatchedRows; // rows that exist in only one screenshot: content added or removed outside FOCUS
+  const outside = { diff: 0, total: 0 };
+  const add = ({ diff, total }) => { outside.diff += diff; outside.total += total; };
   if (fa && fb) {
-    const top = Math.max(0, Math.min(fa.y, fb.y));
-    parts.push(compare(a, b, 0, 0, w, Math.min(top, a.height, b.height)));
-    // beside FOCUS: the columns left and right of it, over the rows both FOCUS boxes span
     const ya = Math.max(0, fa.y);
     const yb = Math.max(0, fb.y);
+    add(compare(a, b, 0, 0, w, Math.min(ya, yb, a.height, b.height)));
+    // beside FOCUS: the columns left and right of it, over the rows both FOCUS boxes span
     const band = Math.max(0, Math.min(fa.h, fb.h, a.height - ya, b.height - yb));
     const left = Math.max(0, Math.min(fa.x, fb.x, w));
     const right = Math.max(left, Math.min(w, Math.max(fa.x + fa.w, fb.x + fb.w)));
-    parts.push(compare(a, b, ya, yb, left, band));
-    parts.push(compare(a, b, ya, yb, w - right, band, null, right));
+    add(compare(a, b, ya, yb, left, band));
+    add(compare(a, b, ya, yb, w - right, band, { x0: right }));
     const ea = fa.y + fa.h;
     const eb = fb.y + fb.h;
-    parts.push(compare(a, b, ea, eb, w, Math.max(0, Math.min(a.height - ea, b.height - eb))));
-    // a FOCUS that grows or shrinks moves the page height by the same amount; only the rest counts
-    unmatchedRows = Math.abs(b.height - a.height - (fb.h - fa.h));
+    add(compare(a, b, ea, eb, w, Math.max(0, Math.min(a.height - ea, b.height - eb))));
   } else {
-    parts.push(compare(a, b, 0, 0, w, Math.min(a.height, b.height)));
-    unmatchedRows = Math.abs(b.height - a.height);
+    add(compare(a, b, 0, 0, w, Math.min(a.height, b.height)));
   }
-  // unmatched rows and columns (a page that got wider: horizontal overflow) count as changed pixels
-  const unmatched = unmatchedRows * w + Math.abs(a.width - b.width) * Math.min(a.height, b.height);
-  parts.push({ diff: unmatched, total: unmatched });
-  const outside = { diff: parts.reduce((s, p) => s + p.diff, 0), total: parts.reduce((s, p) => s + p.total, 0) };
-  compare(a, b, 0, 0, w, Math.min(a.height, b.height), path.join(dir, `diff-${before}-${after}-${slug}-${width}.png`));
+  // Rows and columns present in only one screenshot (content added or removed, horizontal overflow) count as
+  // changed; a FOCUS that grows or shrinks moves the page height by the same amount, so that part is left out.
+  const growth = fa && fb ? fb.h - fa.h : 0;
+  const unmatched = Math.abs(b.height - a.height - growth) * w + Math.abs(a.width - b.width) * Math.min(a.height, b.height);
+  add({ diff: unmatched, total: unmatched });
+  compare(a, b, 0, 0, w, Math.min(a.height, b.height), { out: path.join(dir, `diff-${before}-${after}-${slug}-${width}.png`) });
   let focus = 'no FOCUS';
   const ca = path.join(dir, `${before}-${slug}-${width}-focus.png`);
   const cb = path.join(dir, `${after}-${slug}-${width}-focus.png`);

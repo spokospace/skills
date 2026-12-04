@@ -10,9 +10,8 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd) # absolute: the server log and the shots must not follow the cd below
 log="$out/dev-$tag.log"
 cd "$dir" || exit 2
-# The server gets its own process group, so stop() reaches every child of the dev command (npm -> node -> esbuild
-# ...), not only the shell that started them. Node starts it detached (a new session, like setsid, which macOS lacks
-# and dash's job control cannot replace without a terminal) and prints its pid.
+fail() { echo "$1; last lines of $log:" >&2; tail -20 "$log" >&2; exit 1; }
+# Own process group (node's detached spawn = setsid, also where setsid is missing), so stop() reaches every child.
 pid=$(QA_DEVCMD=$devcmd QA_DEVLOG=$log node -e '
   const fs = require("node:fs");
   const fd = fs.openSync(process.env.QA_DEVLOG, "w");
@@ -23,11 +22,7 @@ pid=$(QA_DEVCMD=$devcmd QA_DEVLOG=$log node -e '
 i=0
 until kill -0 -"$pid" 2>/dev/null; do # the group exists once setsid has run in the child
   i=$((i + 1))
-  if ! kill -0 "$pid" 2>/dev/null; then
-    echo "dev command exited at once; last lines of $log:" >&2
-    tail -20 "$log" >&2
-    exit 1
-  fi
+  kill -0 "$pid" 2>/dev/null || fail "dev command exited at once"
   if [ $i -gt 20 ]; then
     echo "dev server is not in its own process group; refusing to run a server this script cannot stop" >&2
     kill -TERM "$pid" 2>/dev/null
@@ -40,11 +35,7 @@ trap stop EXIT INT TERM
 i=0
 until curl -sf --max-time 10 -o /dev/null "http://localhost:$port/"; do
   i=$((i + 1))
-  if [ $i -gt 90 ] || ! kill -0 "$pid" 2>/dev/null; then
-    echo "dev server did not answer on port $port; last lines of $log:" >&2
-    tail -20 "$log" >&2
-    exit 1
-  fi
+  if [ $i -gt 90 ] || ! kill -0 "$pid" 2>/dev/null; then fail "dev server did not answer on port $port"; fi
   sleep 2
 done
 urls=""

@@ -1,0 +1,10 @@
+# Normalize text files to LF in the repository.
+* text=auto
+
+# Scripts run in Linux containers: keep LF in every checkout, also on Windows.
+*.sh   text eol=lf
+*.mjs  text eol=lf
+*.json text eol=lf
+
+# PowerShell installer: CRLF in Windows checkouts.
+*.ps1  text eol=crlf

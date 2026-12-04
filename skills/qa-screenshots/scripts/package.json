@@ -1,0 +1,12 @@
+{
+  "name": "qa-screenshots-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Runtime for the qa-screenshots skill; qa.sh installs it into a cache directory on first use.",
+  "dependencies": {
+    "@axe-core/playwright": "4.11.0",
+    "playwright-core": "1.56.1",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0"
+  }
+}

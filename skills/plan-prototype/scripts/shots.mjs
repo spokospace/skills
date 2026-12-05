@@ -7,13 +7,14 @@
 // Writes into shots/: <page>-<state>-1440.png for every state (full page), <page>-<state>-375.png, -768.png
 // and -1440-fold.png (the first screen alone) for the first state, and report.json (page height at each width and
 // axe violations at 1440 px, for every page and state). Pictures of an earlier run that no longer apply go.
-// Exit 0 = taken, 1 = the browser run failed, 2 = wrong call or qa-screenshots not found.
+// Exit 0 = taken, 1 = the browser run failed (shots/ is left as it was), 2 = wrong call, qa-screenshots not
+// found, or a state or page name that cannot be a file name of its own.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { read, readRevision, shotNames } from './revision.mjs';
+import { nameProblems, read, readRevision, shotNames } from './revision.mjs';
 
 const TAG = 'mockup';
 const dir = process.argv[2] && resolve(process.argv[2]);
@@ -28,11 +29,21 @@ if (!existsSync(qa)) {
 }
 const { variants, states, extras } = readRevision(dir);
 const pages = [...variants.map((name) => ({ name, states })), ...extras];
-const wanted = new Set(shotNames(variants, states, extras));
+const names = shotNames(variants, states, extras);
+// The names come from the README and become paths: nothing is written before they are known to be plain names.
+const unusable = nameProblems(states, names);
+if (unusable.length) {
+  console.error(`No screenshots: ${unusable.join('; ')}.`);
+  process.exit(2);
+}
+const wanted = new Set(names);
 const shots = join(dir, 'shots');
 const urlOf = (page, state) => `${pathToFileURL(join(dir, `${page}.html`))}?state=${state}`;
 
-/** One browser run for all pages; the pictures get names a person can read. Throws when the run fails. */
+/**
+ * One browser run for all pages; the pictures get names a person can read. Throws when the run fails or a
+ * picture is missing, and only then, with everything at hand, writes into shots/.
+ */
 function take(temp) {
   const urls = pages.flatMap((page) => page.states.map((state) => urlOf(page.name, state)));
   const run = spawnSync('sh', [qa, 'shots', temp, TAG, ...urls], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, QA_FOLD: '1' } });
@@ -40,6 +51,7 @@ function take(temp) {
   const taken = JSON.parse(read(join(temp, `${TAG}-meta.json`))).pages;
   const axe = JSON.parse(read(join(temp, `${TAG}-axe.json`)));
   const report = {};
+  const pictures = new Map(); // name in shots/ → the file qa-screenshots wrote
   for (const { name: page, states: ofPage } of pages) {
     report[page] = {};
     for (const state of ofPage) {
@@ -50,12 +62,15 @@ function take(temp) {
         height[width] = measured.height;
         for (const suffix of ['', '-fold']) {
           const name = `${page}-${state}-${width}${suffix}.png`;
-          if (wanted.has(name)) copyFileSync(join(temp, `${TAG}-${entry.slug}-${width}${suffix}.png`), join(shots, name));
+          if (wanted.has(name)) pictures.set(name, join(temp, `${TAG}-${entry.slug}-${width}${suffix}.png`));
         }
       }
       report[page][state] = { height, axe: axe[urlOf(page, state)] ?? [] };
     }
   }
+  const missing = names.filter((name) => !pictures.has(name) || !existsSync(pictures.get(name)));
+  if (missing.length) throw new Error(`qa-screenshots wrote no picture for ${missing.join(', ')}`);
+  for (const [name, from] of pictures) copyFileSync(from, join(shots, name));
   writeFileSync(join(shots, 'report.json'), JSON.stringify(report, null, 1) + '\n');
 }
 

@@ -74,7 +74,7 @@ try {
       // Playwright paints them over with one colour in every screenshot, so they never count as a difference.
       const mask = (process.env.QA_MASK || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => page.locator(s));
       // QA_FOLD: the first screen alone, for pictures that are compared side by side (full pages differ in height).
-      if (process.env.QA_FOLD) await page.screenshot({ path: `${out}/${tag}-${slug}-${width}-fold.png`, mask });
+      if (process.env.QA_FOLD === '1') await page.screenshot({ path: `${out}/${tag}-${slug}-${width}-fold.png`, mask });
       await page.screenshot({ path: `${out}/${tag}-${slug}-${width}.png`, fullPage: true, mask });
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       meta[url].widths[width] = { height, focus: box };

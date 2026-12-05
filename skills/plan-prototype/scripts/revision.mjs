@@ -8,6 +8,19 @@ export const WIDEST = WIDTHS.at(-1);
 export const PLACEHOLDER = /\{\{[^{}]*\}\}/;
 export const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 
+/**
+ * Why the states and the screenshot names (from shotNames) cannot be used as they are; empty when they can. A
+ * state is part of addresses and of file names, so it is a kebab-case word. A picture is <page>-<state>-<width>,
+ * so "variant-a" in the state "list-empty" and a page "variant-a-list" in the state "empty" would be one file.
+ */
+export function nameProblems(states, names) {
+  const shared = new Set(names.filter((name, index) => names.indexOf(name) !== index));
+  return [
+    ...states.filter((state) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(state)).map((state) => `the state "${state}" is not a kebab-case word; it is used in addresses and file names`),
+    ...[...shared].map((name) => `two pages share the screenshot shots/${name}; rename the extra screen or the state`),
+  ];
+}
+
 /** The value of a "Name: value" header line of README.md; null when missing or still a {{placeholder}}. */
 export function header(readme, name) {
   const value = readme.match(new RegExp(`^${name}:[ \\t]*(.*)$`, 'm'))?.[1].trim();

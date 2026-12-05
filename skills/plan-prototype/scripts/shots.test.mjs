@@ -18,7 +18,7 @@ const [, , , out, tag, ...urls] = process.argv;
 const pages = {}, axe = {};
 urls.forEach((url, index) => {
   const slug = 'page' + index;
-  pages[url] = process.env.FAKE_BROKEN ? {} : { slug, widths: { 375: { height: 900 + index }, 768: { height: 800 }, 1440: { height: 700 } } };
+  pages[url] = index >= Number(process.env.FAKE_BROKEN_FROM ?? Infinity) ? {} : { slug, widths: { 375: { height: 900 + index }, 768: { height: 800 }, 1440: { height: 700 } } };
   axe[url] = index ? [] : ['color-contrast: 2'];
   for (const width of [375, 768, 1440]) {
     writeFileSync(out + '/' + tag + '-' + slug + '-' + width + '.png', url);
@@ -29,13 +29,14 @@ writeFileSync(out + '/' + tag + '-meta.json', JSON.stringify({ pages }));
 writeFileSync(out + '/' + tag + '-axe.json', JSON.stringify(axe));
 `;
 
-function shots(environment = {}) {
+/** Runs shots.mjs on a revision with two variants and one extra screen (states "on" and "off"). */
+function shots(environment = {}, { states = 'typical, empty', extra = 'other-screen' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'shots-'));
   const dir = join(root, 'revision-001');
   mkdirSync(join(dir, 'shots'), { recursive: true });
   for (const name of ['variant-a.html', 'variant-b.html']) writeFileSync(join(dir, name), '<html></html>');
-  writeFileSync(join(dir, 'other-screen.html'), '<a href="?state=on">on</a><a href="?state=off">off</a>');
-  writeFileSync(join(dir, 'README.md'), 'States: typical, empty\n');
+  writeFileSync(join(dir, `${extra}.html`), '<a href="?state=on">on</a><a href="?state=off">off</a>');
+  writeFileSync(join(dir, 'README.md'), `States: ${states}\n`);
   writeFileSync(join(dir, 'shots/variant-z-gone-1440.png'), 'from an earlier run');
   writeFileSync(join(root, 'stand-in.mjs'), STAND_IN);
   writeFileSync(join(root, 'qa.sh'), 'exec node "$(dirname "$0")/stand-in.mjs" "$@"\n');
@@ -57,11 +58,26 @@ test('the pictures get readable names, the report has heights and axe, old pictu
   assert.deepEqual(Object.keys(report['other-screen']), ['on', 'off']);
 });
 
-test('a changed qa-screenshots output is named, and nothing is deleted', () => {
-  const { code, out, files } = shots({ FAKE_BROKEN: '1' });
+test('a changed qa-screenshots output is named, and shots/ stays as it was', () => {
+  const { code, out, files } = shots({ FAKE_BROKEN_FROM: '0' });
   assert.equal(code, 1, out);
   assert.match(out, /qa-screenshots wrote no entry for variant-a, state typical/);
   assert.deepEqual(files, ['variant-z-gone-1440.png']);
+  // The last of the six pages fails: the five before it are not written either.
+  const late = shots({ FAKE_BROKEN_FROM: '5' });
+  assert.equal(late.code, 1, late.out);
+  assert.match(late.out, /qa-screenshots wrote no entry for other-screen, state off/);
+  assert.deepEqual(late.files, ['variant-z-gone-1440.png']);
+});
+
+test('a name that cannot be a file of its own stops the run before the browser', () => {
+  const path = shots({}, { states: 'typical, ../../victim' });
+  assert.equal(path.code, 2, path.out);
+  assert.match(path.out, /the state "\.\.\/\.\.\/victim" is not a kebab-case word/);
+  assert.deepEqual(path.files, ['variant-z-gone-1440.png']);
+  const shared = shots({}, { states: 'typical, other-on', extra: 'variant-a-other' });
+  assert.equal(shared.code, 2, shared.out);
+  assert.match(shared.out, /two pages share the screenshot shots\/variant-a-other-on-1440\.png/);
 });
 
 test('without qa-screenshots it says where it looked', () => {

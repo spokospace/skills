@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { PLACEHOLDER, header, read, readRevision, shotNames, withoutHeader } from './revision.mjs';
+import { PLACEHOLDER, header, nameProblems, read, readRevision, shotNames, withoutHeader } from './revision.mjs';
 
 const REQUIRED = ['Spec', 'Decision', 'Date', 'Verification'];
 const VERIFICATION = ['passed', 'incomplete', 'not-run'];
@@ -42,9 +42,8 @@ if (value.Spec && value.Spec !== 'none' && !existsSync(resolve(root, value.Spec)
 if (value.Date && !/^\d{4}-\d{2}-\d{2}$/.test(value.Date)) errors.push(`Date: "${value.Date}" is not YYYY-MM-DD`);
 if (value.Verification && !VERIFICATION.includes(value.Verification)) errors.push(`Verification: "${value.Verification}" is not one of: ${VERIFICATION.join(', ')}`);
 if (readme && !states.length) errors.push('README.md has no "States: typical, empty, …" line');
-for (const state of states) {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(state)) errors.push(`the state "${state}" is not a kebab-case word; it is used in addresses and file names`);
-}
+const expected = shotNames(variants, states, extras);
+errors.push(...nameProblems(states, expected));
 if (later && !value.Previous) errors.push('README.md has no "Previous: …" line; every revision after the first names the one it replaces');
 const previous = value.Previous ? resolve(root, value.Previous) : null;
 if (previous && !existsSync(previous)) errors.push(`Previous: ${value.Previous} does not exist`);
@@ -85,12 +84,13 @@ for (const page of pages) {
   }
   const text = read(join(dir, page));
   // Markup without comments and without the text of scripts, where "<" and "href=" are not tags and attributes.
-  const markup = text.replace(/<!--[\s\S]*?-->/g, '').replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1');
+  const uncommented = text.replace(/<!--[\s\S]*?-->/g, '');
+  const markup = uncommented.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1');
   if (!/<html[^>]*\slang=/i.test(markup)) errors.push(`${page}: <html> has no lang attribute`);
   if (!/<meta[^>]*name=["']viewport/i.test(markup)) errors.push(`${page} has no viewport meta tag, so a phone shows it as a shrunken desktop page`);
   if (!/<title>[^<]*\S[^<]*<\/title>/i.test(markup)) errors.push(`${page} has no <title>`);
   if (!/<style\b/i.test(markup)) errors.push(`${page} has no styles; a mockup never shows the browser's default look`);
-  if (PLACEHOLDER.test(markup)) errors.push(`${page} still has a {{placeholder}} from the template`);
+  if (PLACEHOLDER.test(uncommented)) errors.push(`${page} still has a {{placeholder}} from the template`); // in a script too
   for (const [, tag, attributes] of markup.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)) {
     for (const [, name, double, single] of attributes.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
       const attribute = name.toLowerCase();
@@ -113,7 +113,6 @@ for (const [, target] of readme.matchAll(/\]\(([^)\s]+)\)/g)) local('README.md',
 const linksTo = (page, target) => hrefs[page].some((href) => href === target || href.startsWith(`${target}?`) || href.startsWith(`${target}#`));
 for (const variant of variants) {
   const page = `${variant}.html`;
-  if (!hrefs[page].length) continue; // missing, reported above
   if (!linksTo('index.html', page)) errors.push(`index.html has no link to ${page}`);
   if (!linksTo(page, 'index.html')) errors.push(`${page} has no link back to index.html`);
   for (const other of variants) {
@@ -133,14 +132,16 @@ for (const extra of extras) {
 const shotsDir = join(dir, 'shots');
 const shots = existsSync(shotsDir) ? readdirSync(shotsDir).filter((name) => name.endsWith('.png')) : [];
 if (value.Verification === 'passed') {
-  for (const name of shotNames(variants, states, extras)) {
+  for (const name of expected) {
     if (!shots.includes(name)) errors.push(`Verification: passed, but shots/${name} is missing (scripts/shots.mjs takes it)`);
   }
 }
 
 // A revision is never edited once it has been shown: the owner's comments point at it. Compared with the branch
-// point, so that an edit already committed on this branch counts too. The owner's pick is the one exception: a
-// "Chosen:" line added to the README of the revision it was made from.
+// point, so that an edit already committed on this branch counts too. A revision that is itself new on this
+// branch is only "added" against the branch point, so the others are also compared with the commit before this
+// revision appeared and with the commit that added it (HEAD until it is committed). The owner's pick is the one
+// exception: a "Chosen:" line added to the README of the revision it was made from.
 let others = 'no other revision';
 const siblings = readdirSync(dirname(dir)).filter((name) => /^revision-\d{3}$/.test(name) && name !== basename(dir));
 if (siblings.length) {
@@ -153,13 +154,17 @@ if (siblings.length) {
       }
     };
     const base = fork('origin/HEAD') ?? fork('origin/main') ?? fork('main') ?? 'HEAD';
-    const changed = git('diff', '--name-status', '--no-renames', '-z', base, '--', dirname(dir)).split('\0');
-    for (let at = 0; at + 1 < changed.length; at += 2) {
-      const path = changed[at + 1];
-      if (!/^[MD]/.test(changed[at]) || !/\/revision-\d{3}\//.test(path) || within(dir, resolve(root, path))) continue;
-      const pickOnly = () => withoutHeader(read(resolve(root, path)), 'Chosen') === withoutHeader(git('show', `${base}:${path}`).replace(/\r\n/g, '\n'), 'Chosen');
-      if (changed[at] === 'M' && /\/revision-\d{3}\/README\.md$/.test(path) && pickOnly()) continue;
-      errors.push(`${path} belongs to another revision and was changed; a revision is never edited`);
+    const started = git('log', '--diff-filter=A', '--format=%H', '--', dir).trim().split('\n').at(-1);
+    const before = started && fork(`${started}^`); // null for the first commit of the repository
+    for (const then of new Set([base, before, started || 'HEAD'].filter(Boolean))) {
+      const changed = git('diff', '--name-status', '--no-renames', '-z', then, '--', dirname(dir)).split('\0');
+      for (let at = 0; at + 1 < changed.length; at += 2) {
+        const path = changed[at + 1];
+        if (!/^[MD]/.test(changed[at]) || !/\/revision-\d{3}\//.test(path) || within(dir, resolve(root, path))) continue;
+        const pickOnly = () => withoutHeader(read(resolve(root, path)), 'Chosen') === withoutHeader(git('show', `${then}:${path}`).replace(/\r\n/g, '\n'), 'Chosen');
+        if (changed[at] === 'M' && /\/revision-\d{3}\/README\.md$/.test(path) && pickOnly()) continue;
+        errors.push(`${path} belongs to another revision and was changed; a revision is never edited`);
+      }
     }
     // git knows nothing about a folder it does not track, so an edit there cannot be seen.
     const untracked = siblings.filter((name) => !git('ls-files', '--', join(dirname(dir), name)).trim());

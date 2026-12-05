@@ -129,11 +129,14 @@ that is not a state, goes in `extra/`.
 `check-prototype.mjs` fails on a missing file or header line in the README, a `{{placeholder}}` left from a
 template, a page without styles, anything loaded from the network, a link that leads nowhere or out of the
 revision, a variant without the link to a state, to another variant or back to the index, a path from
-somebody's computer, screenshots missing after `Verification: passed`, and a changed file in another revision.
+somebody's computer, screenshots missing after `Verification: passed`, a page and a state whose screenshot
+would get the name of another, and a changed file in another revision.
 Step 5 names the two exceptions: the owner's pick is added to an earlier README, and a single variant is shown
 next to the earlier revision. Fix every error. It reads the HTML as text; opening the files with the network off is the real test. It
-compares other revisions with what git has: one that is not committed yet cannot be compared, and the summary
-says so.
+finds an edit to another revision by comparing with git: with the branch point, and with the commits just
+before and at the point where this revision appeared. A revision that is not committed yet cannot be compared
+(the summary says so), and an edit to a revision that is itself new on the branch is not seen when it was
+committed before this one existed.
 
 Then look at every screenshot yourself. First the `-fold` pictures next to each other: can the variants be
 told apart at a glance (a single variant: from the same screen of the earlier revision), and does each look

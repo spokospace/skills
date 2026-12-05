@@ -82,6 +82,12 @@ test('a revision built from the templates passes', () => {
 
 const mistakes = {
   'a placeholder left from the template': [(files) => { files['variant-b.html'] = template('variant-template.html'); }, /variant-b\.html still has a \{\{placeholder\}\}/],
+  'a placeholder left inside a script': [edit('variant-a.html', 'document.addEventListener(', "const count = '{{count}}';\ndocument.addEventListener("), /variant-a\.html still has a \{\{placeholder\}\}/],
+  'a variant without any link': [(files) => { files['variant-b.html'] = files['variant-b.html'].replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, ''); }, /variant-b\.html has no link back to index\.html[\s\S]*variant-b\.html has no link to its state "typical"/],
+  'a page and a state that give one picture name': [(files) => {
+    files['variant-a-list.html'] = files['variant-a.html'];
+    files['README.md'] = files['README.md'].replace('States: typical, empty', 'States: typical, empty, list-empty');
+  }, /two pages share the screenshot shots\/variant-a-list-empty-1440\.png/],
   'a placeholder left in the README': [edit('README.md', '## The question', '## The question\n\n{{What has to be decided}}'), /README\.md still has a \{\{placeholder\}\}/],
   'a script from a CDN': [edit('variant-a.html', '<script>', '<script src="https://cdn.example.com/lib.js"></script><script>'), /variant-a\.html loads https:\/\/cdn\.example\.com\/lib\.js/],
   'a picture from another host in the styles': [edit('variant-a.html', 'body { margin: 0;', 'body { background: url(//static.example.com/bg.png); margin: 0;'), /variant-a\.html loads \/\/static\.example\.com\/bg\.png/],
@@ -126,11 +132,11 @@ for (const [name, [change, expected]] of Object.entries(mistakes)) {
 }
 
 const named = edit('README.md', 'Verification: passed', `Previous: ${FIRST}\nVerification: passed`);
-/** Commits one file of the first revision on main and moves to a branch, as when a second revision is made. */
-const commitFirst = (path, text) => (root, git) => {
+/** Commits one file on main and moves to a branch, as when the next revision is made after a merge. */
+const onMain = (path, text) => (root, git) => {
   put(root, path, text);
   git('add', path);
-  git('commit', '-q', '-m', 'revision-001');
+  git('commit', '-q', '-m', 'on main');
   git('branch', '-M', 'main');
   git('checkout', '-q', '-b', 'mockups');
 };
@@ -186,7 +192,7 @@ test('the README and the index may show the earlier revision, a mockup page may 
 test('an earlier revision takes the owner\'s pick and nothing else', () => {
   const earlier = `${FIRST}/README.md`;
   const pick = (text) => (root, git) => {
-    commitFirst(earlier, 'Verification: passed\n\nAs the owner saw it.\n')(root, git);
+    onMain(earlier, 'Verification: passed\n\nAs the owner saw it.\n')(root, git);
     put(root, earlier, text);
   };
   const chosen = check(named, { revision: 'revision-002', prepare: pick('Verification: passed\nChosen: variant-b (owner, 2026-01-03)\n\nAs the owner saw it.\n') });
@@ -210,13 +216,40 @@ test('an earlier revision that is not committed is reported as not compared', ()
   assert.match(out, /not compared with revision-001 \(not committed yet\)/);
 });
 
+test('an edit to an earlier revision that was first committed on this branch is an error too', () => {
+  const earlier = `${FIRST}/variant-a.html`;
+  // Both revisions are new on the branch, so against the branch point every file of the first is only "added".
+  const onBranch = ({ second, edit: text, commit }) => (root, git) => {
+    onMain('file.txt', 'something else\n')(root, git);
+    put(root, earlier, 'as the owner saw it\n');
+    git('add', earlier);
+    git('commit', '-q', '-m', 'revision-001');
+    if (text && commit === 'with the second') put(root, earlier, text);
+    if (second) {
+      git('add', '-A');
+      git('commit', '-q', '-m', 'revision-002');
+    }
+    if (text && commit !== 'with the second') put(root, earlier, text);
+    if (commit === true) git('commit', '-q', '-a', '-m', 'tidy revision-001');
+  };
+  const untouched = check(named, { revision: 'revision-002', prepare: onBranch({ second: true }) });
+  assert.equal(untouched.code, 0, untouched.out);
+  assert.match(untouched.out, /the other revisions are unchanged/);
+  // Nothing of it committed yet; the edit committed after the second revision; the edit in the same commit.
+  for (const [second, commit] of [[false, false], [true, true], [true, 'with the second']]) {
+    const edited = check(named, { revision: 'revision-002', prepare: onBranch({ second, edit: 'improved afterwards\n', commit }) });
+    assert.equal(edited.code, 1, `second ${second}, commit ${commit}: ${edited.out}`);
+    assert.match(edited.out, /revision-001\/variant-a\.html belongs to another revision and was changed/);
+  }
+});
+
 test('changing a file of an earlier revision is an error, also once it is committed', () => {
   const earlier = `${FIRST}/variant-a.html`;
-  const untouched = check(named, { revision: 'revision-002', prepare: commitFirst(earlier, 'as the owner saw it\n') });
+  const untouched = check(named, { revision: 'revision-002', prepare: onMain(earlier, 'as the owner saw it\n') });
   assert.equal(untouched.code, 0, untouched.out);
   assert.match(untouched.out, /the other revisions are unchanged/);
   const improve = (commit) => (root, git) => {
-    commitFirst(earlier, 'as the owner saw it\n')(root, git);
+    onMain(earlier, 'as the owner saw it\n')(root, git);
     put(root, earlier, 'improved afterwards\n');
     if (commit) git('commit', '-q', '-a', '-m', 'tidy revision-001');
   };

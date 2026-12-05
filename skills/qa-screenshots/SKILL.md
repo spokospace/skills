@@ -24,7 +24,8 @@ QA="sh <this skill's directory>/scripts/qa.sh"   # first run installs its runtim
 Environment: `FOCUS` (CSS selector of the changed element, first match), `QA_MASK` (comma-separated selectors of
 parts that change by themselves: animated canvas, rotating teasers, clocks; painted over in every shot),
 `CHROME_PATH` (browser binary), `QA_LOCK` (lock file shared by all heavy jobs on the machine; builds, dev servers
-and browsers wait for each other), `QA_DIFF_LIMIT` (percent of pixels outside FOCUS allowed to differ, default 0.1).
+and browsers wait for each other), `QA_DIFF_LIMIT` (percent of pixels outside FOCUS allowed to differ, default 0.1),
+`QA_FOLD` (set to 1: `shots` also writes `<tag>-<slug>-<width>-fold.png`, the first screen alone).
 
 ## When a change is "rendered"
 

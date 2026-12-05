@@ -93,6 +93,7 @@ const mistakes = {
   'a phase depending on a list of phases': [(s) => s.replace('- Depends on: Phase 1', '- Depends on: Phases 1 and 2'), /phase 2 \(.*\) depends on phase 2, which is not an earlier phase/],
   'a phase field without a value': [(s) => s.replace('- User-visible: yes', '- User-visible:'), /phase 1 \(.*\): "user-visible" is empty/],
   'phases that wait for each other': [(s) => s.replace('- Depends on: none', '- Depends on: Phase 2'), /phase 1 \(.*\) depends on phase 2, which is not an earlier phase/],
+  'an accepted mockup that does not exist': [(s) => s.replace('\nResearch:', '\nPrototype: .ai/prototypes/2026-01-02-demo/revision-001/variant-b.html\nResearch:'), /Prototype: \.ai\/prototypes\/2026-01-02-demo\/revision-001\/variant-b\.html does not exist/],
   'an earlier spec that does not exist': [(s) => s.replace('\nResearch:', '\nExtends: .ai/specs/2025-01-01-gone.md\nResearch:'), /Extends: \.ai\/specs\/2025-01-01-gone\.md does not exist/],
   'a criterion no phase covers': [(s) => s.replace('- Covers: AC3', '- Covers: AC2'), /AC3 is not covered by any phase/],
   'a phase covering an unknown criterion': [(s) => s.replace('- Covers: AC3', '- Covers: AC3, AC9'), /covers AC9/],

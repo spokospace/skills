@@ -1,6 +1,7 @@
 // Screenshots and axe for qa-screenshots. Run it through `qa.sh shots` (it installs the runtime and takes the lock).
-//   node shots.mjs <out dir> <tag> <url>...   env FOCUS='<CSS selector>' (optional)
+//   node shots.mjs <out dir> <tag> <url>...   env FOCUS='<CSS selector>' (optional), QA_FOLD=1 (optional)
 // Writes <tag>-<slug>-<width>.png (full page), <tag>-<slug>-<width>-focus.png (the FOCUS element, if found),
+// <tag>-<slug>-<width>-fold.png (the first screen, 900 px high, with QA_FOLD),
 // <tag>-axe.json (WCAG 2.0/2.1 A+AA violations at 1440 px) and <tag>-meta.json (page heights and FOCUS boxes,
 // read by qa-diff).
 import { chromium } from 'playwright-core';
@@ -72,6 +73,8 @@ try {
       // QA_MASK: comma-separated selectors of parts that change on their own (animated canvas, rotating teasers);
       // Playwright paints them over with one colour in every screenshot, so they never count as a difference.
       const mask = (process.env.QA_MASK || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => page.locator(s));
+      // QA_FOLD: the first screen alone, for pictures that are compared side by side (full pages differ in height).
+      if (process.env.QA_FOLD) await page.screenshot({ path: `${out}/${tag}-${slug}-${width}-fold.png`, mask });
       await page.screenshot({ path: `${out}/${tag}-${slug}-${width}.png`, fullPage: true, mask });
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       meta[url].widths[width] = { height, focus: box };

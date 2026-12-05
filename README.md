@@ -53,6 +53,7 @@ cd skills
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Vue&color=42B883" align="absmiddle" /> [frontend-review](skills/frontend-review/SKILL.md) | Multi-agent code review for Vue/React/Astro frontend stacks. Four parallel specialist agents (a11y, frontend-quality, layout-perf, test-coverage) covering Astro SSG traps, drawer/modal patterns, breakpoint gaps, and Playwright VRT hygiene. Run before commit/PR. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Playwright&color=2EAD33" align="absmiddle" /> [qa-screenshots](skills/qa-screenshots/SKILL.md) | Before/after visual regression check for a web change: full-page and focus screenshots at 375, 768 and 1440 px, axe (WCAG 2.0/2.1 A+AA), a pixel diff that separates the changed element (FOCUS) from the rest of the page, and evidence pushed to a `qa-evidence/<issue>` tag with a ready "Screenshots" section for the PR. Bundled scripts with pinned Playwright, axe and pixelmatch; works with a container Chromium (`CHROME_PATH`) or a local Chrome. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=file&color=0d87cd" align="absmiddle" /> [plan-spec](skills/plan-spec/SKILL.md) | Plans a feature before any code is written: research of the current code with `file:line` in its own document, then a spec the owner can read and approve (problem and solution from the user's side, decisions with a status, acceptance criteria, phases that each fit one pull request, how the change ships). Conversation mode asks the open questions and waits; `--auto` takes the safest defaults for unattended agents and lists them for confirmation. A bundled script checks that every code reference resolves and every criterion is covered by a phase. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=eye&color=0d87cd" align="absmiddle" /> [plan-prototype](skills/plan-prototype/SKILL.md) | Answers an interface question with two or three clickable mockups instead of a description: one self-contained HTML file per variant (made-up data, opens from disk with the network off), every state of the screen behind a link, a context file with what is compared and the recommendation, screenshots at 375, 768 and 1440 px through `qa-screenshots`. A correction is a new revision next to the old one. Bundled check script with tests. |
 
 ### Why filament-v5 exists
 
@@ -84,11 +85,12 @@ Both share the same pipeline: detect the stack (version manifest from `composer.
 
 ## Credits
 
-`plan-spec` is written for this stack, with ideas adapted from two MIT-licensed collections:
-[open-mercato/skills](https://github.com/open-mercato/skills) (open questions settled before the design, recorded
-defaults for unattended runs, specs in `.ai/specs/` with the date in the file name, a plan of phases) and
+`plan-spec` and `plan-prototype` are written for this stack, with ideas adapted from two MIT-licensed
+collections: [open-mercato/skills](https://github.com/open-mercato/skills) (open questions settled before the
+design, recorded defaults for unattended runs, specs in `.ai/specs/` with the date in the file name, a plan of
+phases; mockups as self-contained local HTML with a context record, in revisions that are never overwritten) and
 [mattpocock/skills](https://github.com/mattpocock/skills) (a spec written from the user's side without file paths,
-testing decisions, vertical slices).
+testing decisions, vertical slices; a few throwaway variants as the answer to an interface question).
 
 ## License
 

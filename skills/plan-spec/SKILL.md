@@ -78,8 +78,9 @@ promise, money or what visitors see on public pages, which the smaller option do
 guess: record it as `owner`. The rest of the spec still has to read as one coherent plan.
 
 **A question only a picture can answer** ("tabs or one page?") is not asked for an answer in either mode. Say
-which two or three variants a mockup should compare and keep the decision `owner`. The mockup is separate work in
-`.ai/prototypes/<date>-<slug>/revision-001/`; the spec gets its `Prototype:` line when the owner accepts one.
+which two or three variants a mockup should compare and keep the decision `owner`. The mockup is separate work
+(the `plan-prototype` skill) in `.ai/prototypes/<date>-<slug>/revision-001/`; the spec gets its `Prototype:` line
+when the owner accepts one.
 
 | Status | Meaning |
 |---|---|

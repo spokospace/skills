@@ -239,8 +239,8 @@ for (const [, id, rest] of decisionRows) {
 const diagrams = [...spec.matchAll(/```mermaid\s*\n\s*sequenceDiagram/g)].length;
 if (diagrams % 2) errors.push(`${diagrams} sequence diagram(s) found; they come in pairs, "Today" and "After"`);
 
-// Header lines (always in English): the earlier specs and the research they name exist.
-for (const [, label, target] of spec.matchAll(/^(Extends|Supersedes):\s*`?([^\s`]+)/gm)) {
+// Header lines (always in English): the earlier specs, the accepted mockup and the research they name exist.
+for (const [, label, target] of spec.matchAll(/^(Extends|Supersedes|Prototype):\s*`?([^\s`]+)/gm)) {
   if (!existsSync(target)) errors.push(`${label}: ${target} does not exist`);
 }
 const researchPath = spec.match(/^Research:\s*`?([^\s`]+)`?\s*$/m)?.[1];

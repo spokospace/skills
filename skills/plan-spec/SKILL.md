@@ -119,11 +119,13 @@ node <this skill's directory>/scripts/check-spec.mjs <spec path>                
 node <this skill's directory>/scripts/check-spec.mjs --research <research path>  # the research alone
 ```
 
-It fails on a code reference in the research that points at a missing file or past the end of one (it cannot
-tell whether the fact beside it is true), a line reference in the spec, a missing section (the template's
-headings are matched word for word), a decision without a valid status, an `owner` decision that names no phase,
-an acceptance criterion no phase covers, a phase without its fields, and sequence diagrams that do not come in
-pairs. Fix every error; the summary lines it prints go into the result block.
+It fails on a code reference in the research that points at a missing file or past the end of one, read as the
+file was at the research's commit (it cannot tell whether the fact beside it is true), a line reference in the
+spec, a missing section (the template's headings are matched word for word), a decision without a valid status,
+an `owner` decision that names no phase or a phase the spec does not have, an acceptance criterion no phase
+covers, a phase with a missing or empty field or one that depends on a later phase, and sequence diagrams that
+do not come in pairs. When git does not have the research's commit (a shallow clone), it reads the files as they
+are now and says so in a `Note:` line. Fix every error; the summary lines it prints go into the result block.
 
 Then the spec is read once as the owner would read it: by a fresh subagent that gets only its path, when your
 harness has them, otherwise by you. Does it plan more than one thing? Can each phase be merged alone? Do two

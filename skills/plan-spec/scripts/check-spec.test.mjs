@@ -26,8 +26,11 @@ const RESEARCH = template('research-template.md')
   .replace('`path/to/other.ts:18`', '`Makefile:1`')
   .replace('`AGENTS.md:42`', '`src/app.php:5`');
 
-/** Writes the pair into a fresh directory and runs the check from a subdirectory of it. */
-function check(spec = SPEC, research = RESEARCH, argumentsForScript = ['../.ai/specs/2026-01-02-demo.md']) {
+/**
+ * Writes the pair into a fresh directory and runs the check from a subdirectory of it. `prepare` gets the
+ * directory (a git checkout without commits) and a function that runs git in it, and may change both.
+ */
+function check(spec = SPEC, research = RESEARCH, argumentsForScript = ['../.ai/specs/2026-01-02-demo.md'], prepare = () => {}) {
   const root = mkdtempSync(join(tmpdir(), 'check-spec-'));
   mkdirSync(join(root, '.ai/specs/research'), { recursive: true });
   mkdirSync(join(root, 'src'));
@@ -35,7 +38,9 @@ function check(spec = SPEC, research = RESEARCH, argumentsForScript = ['../.ai/s
   writeFileSync(join(root, 'Makefile'), 'all:\n');
   writeFileSync(join(root, '.ai/specs/2026-01-02-demo.md'), spec);
   writeFileSync(join(root, '.ai/specs/research/2026-01-02-demo.md'), research);
-  spawnSync('git', ['init', '-q'], { cwd: root });
+  const git = (...command) => spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...command], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  git('init', '-q');
+  prepare(root, git);
   const run = spawnSync(process.execPath, [script, ...argumentsForScript], { cwd: join(root, 'src'), encoding: 'utf8' });
   rmSync(root, { recursive: true, force: true });
   return { code: run.status, out: run.stdout + run.stderr };
@@ -81,6 +86,13 @@ const mistakes = {
   'an unknown decision status': [(s) => s.replace('| decided |', '| done |'), /decision D1 has "done"/],
   'a pipe inside a decision cell': [(s) => s.replace('| D1 | <…> |', '| D1 | tabs | or one page |'), /decision D1 has 5 columns instead of 4/],
   'an owner decision that blocks nothing': [(s) => s.replace('; blocks Phase 2>', '>'), /decision D3 waits for the owner but does not name the phases/],
+  'an owner decision that blocks a phase the spec does not have': [(s) => s.replace('; blocks Phase 2>', '; blocks Phase 9>'), /decision D3 names phase 9, which this spec does not have/],
+  'an owner decision that blocks phases named in Polish': [(s) => s.replace('; blocks Phase 2>', '; blokuje fazy 1 i 2>'), null],
+  'a Polish list of blocked phases with a missing one': [(s) => s.replace('; blocks Phase 2>', '; blokuje fazy 1 i 3>'), /decision D3 names phase 3/],
+  'a range of blocked phases is checked at both ends': [(s) => s.replace('; blocks Phase 2>', '; blocks Phases 1 to 4>'), /decision D3 names phase 4/],
+  'a phase depending on a list of phases': [(s) => s.replace('- Depends on: Phase 1', '- Depends on: Phases 1 and 2'), /phase 2 \(.*\) depends on phase 2, which is not an earlier phase/],
+  'a phase field without a value': [(s) => s.replace('- User-visible: yes', '- User-visible:'), /phase 1 \(.*\): "user-visible" is empty/],
+  'phases that wait for each other': [(s) => s.replace('- Depends on: none', '- Depends on: Phase 2'), /phase 1 \(.*\) depends on phase 2, which is not an earlier phase/],
   'an earlier spec that does not exist': [(s) => s.replace('\nResearch:', '\nExtends: .ai/specs/2025-01-01-gone.md\nResearch:'), /Extends: \.ai\/specs\/2025-01-01-gone\.md does not exist/],
   'a criterion no phase covers': [(s) => s.replace('- Covers: AC3', '- Covers: AC2'), /AC3 is not covered by any phase/],
   'a phase covering an unknown criterion': [(s) => s.replace('- Covers: AC3', '- Covers: AC3, AC9'), /covers AC9/],
@@ -115,4 +127,32 @@ test('research references must resolve', () => {
   assert.match(out, /src\/app\.php:9 is outside the file \(5 lines\)/);
   assert.match(out, /src\/gone\.php:1 points at a file that does not exist/);
   assert.match(out, /no "Commit: <sha>"/);
+});
+
+test('a reference to a deleted file without an extension is still checked', () => {
+  const { code, out } = check(SPEC, RESEARCH, undefined, (root) => rmSync(join(root, 'Makefile')));
+  assert.equal(code, 1, out);
+  assert.match(out, /Makefile:1 points at a file that does not exist/);
+});
+
+test('references are checked against the commit the research names, not the files as they are now', () => {
+  const researchFile = '.ai/specs/research/2026-01-02-demo.md';
+  // The research is written at a commit; afterwards one file gets shorter and another is deleted.
+  const moveOn = (research) => (root, git) => {
+    git('add', '-A');
+    git('commit', '-q', '-m', 'as the research read it');
+    writeFileSync(join(root, researchFile), research.replace('abc1234', git('rev-parse', '--short', 'HEAD')));
+    writeFileSync(join(root, 'src/app.php'), 'a\n');
+    rmSync(join(root, 'Makefile'));
+  };
+  const good = check(SPEC, RESEARCH, undefined, moveOn(RESEARCH));
+  assert.equal(good.code, 0, good.out);
+  assert.match(good.out, /3 code references point at existing lines/);
+  assert.doesNotMatch(good.out, /git does not have commit/);
+  // A commit git does not have (here: the placeholder sha) is said out loud, and the files are read as they are.
+  assert.match(check().out, /Note: git does not have commit abc1234; the code references were checked against the files as they are now/);
+  const bad = check(SPEC, RESEARCH, undefined, moveOn(RESEARCH.replace('`src/app.php:5`', '`src/app.php:9` and `src/new.php:1`')));
+  assert.equal(bad.code, 1, bad.out);
+  assert.match(bad.out, /src\/app\.php:9 is outside the file \(5 lines\)/);
+  assert.match(bad.out, /src\/new\.php:1 points at a file that does not exist/);
 });

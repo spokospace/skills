@@ -27,6 +27,7 @@ setup() {
     cp "$SRC/package.json" "$QA_HOME/installed.json"
   fi
   cp "$SRC"/*.mjs "$QA_HOME/"
+  rm -f "$QA_HOME"/*.test.mjs # the tests run from the skill directory, not from the cache
 }
 
 # Heavy commands take the shared lock when QA_LOCK is set and flock exists (Linux); QA_LOCKED stops nesting.

@@ -1,13 +1,17 @@
 // Screenshots and axe for qa-screenshots. Run it through `qa.sh shots` (it installs the runtime and takes the lock).
-//   node shots.mjs <out dir> <tag> <url>...   env FOCUS='<CSS selector>' (optional), QA_FOLD=1 (optional)
+//   node shots.mjs <out dir> <tag> <url>...   env FOCUS='<CSS selector>' (optional), QA_FOLD=1 (optional),
+//                                             QA_STORAGE_STATE=<file> (optional: a signed-in session)
 // Writes <tag>-<slug>-<width>.png (full page), <tag>-<slug>-<width>-focus.png (the FOCUS element, if found),
 // <tag>-<slug>-<width>-fold.png (the first screen, 900 px high, with QA_FOLD),
 // <tag>-axe.json (WCAG 2.0/2.1 A+AA violations at 1440 px) and <tag>-meta.json (page heights and FOCUS boxes,
 // read by qa-diff).
+// Exit 0 = taken; 1 = a page did not accept the session in QA_STORAGE_STATE (no axe or meta file is written);
+// 2 = wrong call or unusable QA_STORAGE_STATE.
 import { chromium } from 'playwright-core';
 import { AxeBuilder } from '@axe-core/playwright';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
+import { QaError, movedAway, readStorageState } from './storage-state.mjs';
 
 const WIDTHS = [375, 768, 1440];
 const SCROLL_LIMIT = 30000; // px; a feed that keeps loading more content must not keep the browser (and the lock) forever
@@ -28,6 +32,16 @@ if (!out || !tag || !urls.length) {
   process.exit(2);
 }
 fs.mkdirSync(out, { recursive: true });
+// QA_STORAGE_STATE: every page is opened with this session (cookies, localStorage). Checked before the browser
+// starts; the file is only read, never copied or named in the output.
+let storageState = null;
+try {
+  storageState = readStorageState(process.env.QA_STORAGE_STATE, out);
+} catch (error) {
+  if (!(error instanceof QaError)) throw error;
+  console.error(error.message);
+  process.exit(2);
+}
 // CHROME_PATH first (containers ship a system Chromium), then installed Chrome, then Playwright's own browser.
 const launch = async () => {
   if (process.env.CHROME_PATH) return chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -40,14 +54,20 @@ const launch = async () => {
 const browser = await launch();
 const axe = {};
 const meta = {};
+let refused = null;
 try {
   for (const url of urls) {
     const slug = slugOf(url);
     meta[url] = { slug, widths: {} };
     for (const width of WIDTHS) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', ...(storageState && { storageState }) });
       const page = await context.newPage();
       await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+      // A site that does not accept the session answers with its sign-in page; a picture of that page under the
+      // name of the page asked for would pass as evidence, so the run stops here instead.
+      if (storageState && movedAway(url, page.url())) {
+        throw new QaError(`${tag} ${url}: the browser ended on ${page.url()}, so the session in QA_STORAGE_STATE was not accepted (expired, made for another host, or the account may not open this page). Nothing was written for this page; if it always redirects there, pass the final address.`);
+      }
       const capped = await page.evaluate(async (limit) => { // reveals content loaded on scroll
         let y = 0;
         for (; y < document.body.scrollHeight && y < limit; y += 500) {
@@ -91,10 +111,19 @@ try {
       }
       await context.close();
     }
-    console.log(`${tag} ${url}: ${WIDTHS.join('/')} px${meta[url].widths[1440].focus ? ' + FOCUS' : process.env.FOCUS ? ' (FOCUS not found)' : ''}, axe ${axe[url].length}`);
+    console.log(`${tag} ${url}: ${WIDTHS.join('/')} px${meta[url].widths[1440].focus ? ' + FOCUS' : process.env.FOCUS ? ' (FOCUS not found)' : ''}, axe ${axe[url].length}${storageState ? ', signed in' : ''}`);
   }
+} catch (error) {
+  if (!(error instanceof QaError)) throw error;
+  refused = error;
 } finally {
   await browser.close();
 }
+if (refused) {
+  // Files of an earlier run with this tag must not stand in for the run that failed.
+  for (const kind of ['axe', 'meta']) fs.rmSync(`${out}/${tag}-${kind}.json`, { force: true });
+  console.error(refused.message);
+  process.exit(1);
+}
 fs.writeFileSync(`${out}/${tag}-axe.json`, JSON.stringify(axe, null, 1));
-fs.writeFileSync(`${out}/${tag}-meta.json`, JSON.stringify({ focusSelector: process.env.FOCUS || null, mask: process.env.QA_MASK || null, pages: meta }, null, 1));
+fs.writeFileSync(`${out}/${tag}-meta.json`, JSON.stringify({ focusSelector: process.env.FOCUS || null, mask: process.env.QA_MASK || null, signedIn: Boolean(storageState), pages: meta }, null, 1));

@@ -52,6 +52,7 @@ cd skills
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=PHP&color=777BB4" align="absmiddle" /> [laravel-review](skills/laravel-review/SKILL.md) | Multi-agent code review for Laravel + Filament v5 + Livewire 4 stacks. Six parallel specialist agents (migrations, eloquent, filament, security, php-modern, frontend-livewire) with checklists harvested from real Copilot/CodeRabbit findings on production codebases. Run before commit/PR. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Vue&color=42B883" align="absmiddle" /> [frontend-review](skills/frontend-review/SKILL.md) | Multi-agent code review for Vue/React/Astro frontend stacks. Four parallel specialist agents (a11y, frontend-quality, layout-perf, test-coverage) covering Astro SSG traps, drawer/modal patterns, breakpoint gaps, and Playwright VRT hygiene. Run before commit/PR. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Playwright&color=2EAD33" align="absmiddle" /> [qa-screenshots](skills/qa-screenshots/SKILL.md) | Before/after visual regression check for a web change: full-page and focus screenshots at 375, 768 and 1440 px, axe (WCAG 2.0/2.1 A+AA), a pixel diff that separates the changed element (FOCUS) from the rest of the page, and evidence pushed to a `qa-evidence/<issue>` tag with a ready "Screenshots" section for the PR. Bundled scripts with pinned Playwright, axe and pixelmatch; works with a container Chromium (`CHROME_PATH`) or a local Chrome. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=file&color=0d87cd" align="absmiddle" /> [plan-spec](skills/plan-spec/SKILL.md) | Plans a feature before any code is written: research of the current code with `file:line` in its own document, then a spec the owner can read and approve (problem and solution from the user's side, decisions with a status, acceptance criteria, phases that each fit one pull request, how the change ships). Conversation mode asks the open questions and waits; `--auto` takes the safest defaults for unattended agents and lists them for confirmation. A bundled script checks that every code reference resolves and every criterion is covered by a phase. |
 
 ### Why filament-v5 exists
 
@@ -80,6 +81,14 @@ Both share the same pipeline: detect the stack (version manifest from `composer.
 4. Add `./skills/<skill-name>` to the `spoko` plugin's `skills` list in `.claude-plugin/marketplace.json`.
 5. Update the table above.
 6. Open a PR.
+
+## Credits
+
+`plan-spec` is written for this stack, with ideas adapted from two MIT-licensed collections:
+[open-mercato/skills](https://github.com/open-mercato/skills) (open questions settled before the design, recorded
+defaults for unattended runs, specs in `.ai/specs/` with the date in the file name, a plan of phases) and
+[mattpocock/skills](https://github.com/mattpocock/skills) (a spec written from the user's side without file paths,
+testing decisions, vertical slices).
 
 ## License
 

@@ -7,7 +7,9 @@
 #                                                               (QA_EVIDENCE_DRY=1: commit locally, push nothing)
 # Env: CHROME_PATH (browser binary; else Chrome, else Playwright's own), FOCUS (CSS selector of the changed
 # element), QA_OUT (dev-shots output, default /tmp/qa/out), QA_LOCK (lock file shared by heavy jobs; flock waits
-# up to QA_LOCK_WAIT seconds, default 500), QA_HOME (runtime cache, default $HOME/.cache/qa-screenshots).
+# up to QA_LOCK_WAIT seconds, default 500; QA_LOCKED=1 when the caller already holds it), QA_HOME (runtime
+# cache, default $HOME/.cache/qa-screenshots), QA_STORAGE_STATE (Playwright storageState file of a signed-in
+# session for shots and dev-shots; kept outside the output directory).
 set -e
 SRC=$(cd "$(dirname "$0")" && pwd)
 QA_HOME=${QA_HOME:-"$HOME/.cache/qa-screenshots"}
@@ -25,6 +27,7 @@ setup() {
     cp "$SRC/package.json" "$QA_HOME/installed.json"
   fi
   cp "$SRC"/*.mjs "$QA_HOME/"
+  rm -f "$QA_HOME"/*.test.mjs # the tests run from the skill directory, not from the cache
 }
 
 # Heavy commands take the shared lock when QA_LOCK is set and flock exists (Linux); QA_LOCKED stops nesting.
@@ -54,7 +57,7 @@ case "$cmd" in
     exec sh "$SRC/evidence.sh" "$@"
     ;;
   *)
-    sed -n '2,11p' "$0" >&2
+    sed -n '2,12p' "$0" >&2
     exit 2
     ;;
 esac

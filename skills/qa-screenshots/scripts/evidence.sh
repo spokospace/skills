@@ -7,7 +7,8 @@ set -e
 repo=$1; nr=$2; dir=$3; before=${4:-before}; after=${5:-after}
 [ -n "$repo" ] && [ -n "$nr" ] && [ -d "$dir" ] || { echo "usage: qa.sh evidence <owner/repo> <issue nr> <dir> [before] [after]" >&2; exit 2; }
 tmp=$(mktemp -d)
-for f in "$dir"/*.png "$dir"/*.json "$dir"/*.md; do [ -e "$f" ] && cp "$f" "$tmp/"; done
+# Links are not followed: one that points at a file kept outside the directory (a session file) is not evidence.
+for f in "$dir"/*.png "$dir"/*.json "$dir"/*.md; do [ -e "$f" ] && [ ! -L "$f" ] && cp "$f" "$tmp/"; done
 cd "$tmp"
 git init -q
 git add .

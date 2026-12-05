@@ -1,7 +1,7 @@
 // Run: node --test "skills/**/*.test.mjs"
 // The checks shots.mjs makes on QA_STORAGE_STATE before it starts a browser.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -41,6 +41,19 @@ test('a session file in the output directory is refused, also in a subfolder of 
       writeFileSync(file, JSON.stringify({ cookies: [], origins: [] }));
       assert.throws(() => readStorageState(file, out), (error) => error instanceof QaError && /is inside the output directory/.test(error.message));
     }
+  });
+});
+
+// Windows needs a privilege to create a file link; the check itself is the same on every system.
+test('a link in the output directory to a session kept elsewhere is refused', { skip: process.platform === 'win32' && 'file links need a privilege on Windows' }, () => {
+  scratch((root, out) => {
+    writeFileSync(join(root, 'admin.json'), JSON.stringify({ cookies: [], origins: [] }));
+    symlinkSync(join(root, 'admin.json'), join(out, 'link.json'));
+    assert.throws(() => readStorageState(join(out, 'link.json'), out), /is inside the output directory/);
+    // The other way round: the output directory reached through a link, the session really inside it.
+    symlinkSync(out, join(root, 'out-link'), 'dir');
+    writeFileSync(join(out, 'real.json'), JSON.stringify({ cookies: [], origins: [] }));
+    assert.throws(() => readStorageState(join(out, 'real.json'), join(root, 'out-link')), /is inside the output directory/);
   });
 });
 

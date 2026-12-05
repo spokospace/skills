@@ -35,8 +35,10 @@ before(async () => {
       response.writeHead(302, { location: '/login?redirect_to=%2Faccount' }).end();
       return;
     }
+    // /app answers at its own address and sends a visitor without a session to the sign-in page from a script.
+    const late = path === '/app' && !signedIn ? '<script>setTimeout(() => location.replace("/login"), 300)</script>' : '';
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html><html lang="en"><title>Test site</title><main><h1>${path === '/account' ? 'Signed in as tester' : 'Sign in'}</h1></main></html>`);
+    response.end(`<!doctype html><html lang="en"><title>Test site</title><main><h1>${path === '/login' ? 'Sign in' : 'Signed in as tester'}</h1></main>${late}</html>`);
   });
   await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${site.address().port}`;
@@ -53,20 +55,22 @@ const session = (value) => JSON.stringify({
   origins: [],
 });
 
-/** Runs shots.mjs on /account. The site lives in this process, so the run must not block it (no spawnSync). */
-async function shots(name, { state, stateInOut = false, leftover = false } = {}) {
+/** What an earlier run with the tag "shot" left behind: this page's files, and one picture of another page. */
+const LEFTOVER = ['shot-axe.json', 'shot-meta.json', 'shot-account-375.png', 'shot-account-1440-focus.png', 'shot-account-768-fold.png', 'shot-account-b-375.png'];
+
+/** Runs shots.mjs on one page. The site lives in this process, so the run must not block it (no spawnSync). */
+async function shots(name, { state, stateInOut = false, leftover = false, page = '/account' } = {}) {
   const out = join(root, name, 'out');
   mkdirSync(out, { recursive: true });
   const environment = { ...process.env };
-  delete environment.QA_STORAGE_STATE;
-  delete environment.FOCUS;
+  for (const variable of ['QA_STORAGE_STATE', 'FOCUS', 'QA_FOLD', 'QA_MASK']) delete environment[variable];
   if (state !== undefined) {
     environment.QA_STORAGE_STATE = join(stateInOut ? out : join(root, name), 'state.json');
     writeFileSync(environment.QA_STORAGE_STATE, state);
   }
-  if (leftover) for (const kind of ['axe', 'meta']) writeFileSync(join(out, `shot-${kind}.json`), '{"from": "an earlier run"}');
+  if (leftover) for (const file of LEFTOVER) writeFileSync(join(out, file), 'from an earlier run');
   seen.length = 0;
-  const child = spawn(process.execPath, [join(root, 'shots.mjs'), out, 'shot', `${base}/account`], { env: environment });
+  const child = spawn(process.execPath, [join(root, 'shots.mjs'), out, 'shot', `${base}${page}`], { env: environment });
   let output = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { output += chunk; });
   const code = await new Promise((resolve) => child.on('close', resolve));
@@ -92,7 +96,19 @@ test('a session the site does not accept stops the run instead of picturing the 
   assert.equal(code, 1, output);
   assert.match(output, /the browser ended on http:\/\/127\.0\.0\.1:\d+\/login\?redirect_to=%2Faccount, so the session in QA_STORAGE_STATE was not accepted/);
   assert.doesNotMatch(output, /\n\s+at /, 'no stack trace');
-  assert.deepEqual(files, [], 'no picture, and the earlier run\'s axe and meta files are gone');
+  assert.deepEqual(files, ['shot-account-b-375.png'], 'the earlier run\'s files for this page are gone, another page\'s picture stays');
+});
+
+test('a page that sends the browser to the sign-in page from a script is refused too', { skip }, async () => {
+  const { code, output, files, requests } = await shots('late', { state: session('expired'), page: '/app' });
+  assert.equal(code, 1, output);
+  assert.match(output, /\/app: the browser ended on http:\/\/127\.0\.0\.1:\d+\/login, so the session in QA_STORAGE_STATE was not accepted/);
+  assert.deepEqual(files, []);
+  assert.ok(requests.includes('/app false') && requests.includes('/login false'), requests.join(', '));
+  // With the session the same page stays where it is and is pictured.
+  const signedIn = await shots('late-signed-in', { state: session('tester-session-1'), page: '/app' });
+  assert.equal(signedIn.code, 0, signedIn.output);
+  assert.ok(signedIn.files.includes('shot-app-1440.png'), signedIn.files.join(' '));
 });
 
 test('without a session nothing changes: the page the site answers with is pictured', { skip }, async () => {

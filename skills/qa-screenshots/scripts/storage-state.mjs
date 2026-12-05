@@ -23,8 +23,13 @@ const real = (p) => {
  */
 export function readStorageState(file, outDir) {
   if (!file) return null;
-  const inside = path.relative(real(outDir), real(file));
-  if (!inside.startsWith('..') && !path.isAbsolute(inside)) {
+  // Both the path as given and the file it resolves to: a link inside the output directory that points at a
+  // session kept elsewhere would be published just the same.
+  const within = (dir, target) => {
+    const relative = path.relative(dir, target);
+    return !relative.startsWith('..') && !path.isAbsolute(relative);
+  };
+  if (within(path.resolve(outDir), path.resolve(file)) || within(real(outDir), real(file))) {
     throw new QaError(`QA_STORAGE_STATE (${file}) is inside the output directory ${outDir}: "qa.sh evidence" publishes every .json there, and this file holds a session. Keep it somewhere else.`);
   }
   let state;

@@ -98,10 +98,12 @@ QA_STORAGE_STATE=/tmp/site/auth/editor.json $QA shots /tmp/qa/out after-editor h
 
 - One account per run; put the account in the tag (`after-admin`, `after-editor`) so the files do not overwrite
   each other and `diff` pairs `before-admin` with `after-admin`.
-- The file is a live session: keep it outside the output directory (`shots` refuses one inside it, because
-  `evidence` publishes every `.json` there), never commit it, delete it with the test site.
-- A site that does not accept the session answers with its sign-in page. `shots` then stops with exit 1 and
-  writes no picture, axe or meta file for that page, so a sign-in form never passes as the page asked for. A page
+- The file is a live session: keep it outside the output directory (`shots` refuses one inside it, also when it
+  is only linked from there, because `evidence` publishes every `.json` in it; `evidence` does not follow
+  links), never commit it, delete it with the test site.
+- A site that does not accept the session answers with its sign-in page, at once or from a script a moment
+  later. `shots` then stops with exit 1, keeps no picture of that page (also none from an earlier run with the
+  same tag) and no axe or meta file, so a sign-in form never passes as the page asked for. A page
   the account may not open but that answers at its own address (a "not allowed" message) is pictured as it is.
 - `<tag>-meta.json` records `"signedIn": true`; nothing from the session file is written anywhere.
 - Screens of a signed-in account can show its name or e-mail. Use test accounts, or cover the element with

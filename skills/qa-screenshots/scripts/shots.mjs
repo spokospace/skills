@@ -5,7 +5,8 @@
 // <tag>-<slug>-<width>-fold.png (the first screen, 900 px high, with QA_FOLD),
 // <tag>-axe.json (WCAG 2.0/2.1 A+AA violations at 1440 px) and <tag>-meta.json (page heights and FOCUS boxes,
 // read by qa-diff).
-// Exit 0 = taken; 1 = a page did not accept the session in QA_STORAGE_STATE (no axe or meta file is written);
+// Exit 0 = taken; 1 = a page did not accept the session in QA_STORAGE_STATE (no axe or meta file is written and
+// that page's pictures are removed);
 // 2 = wrong call or unusable QA_STORAGE_STATE.
 import { chromium } from 'playwright-core';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -55,19 +56,24 @@ const browser = await launch();
 const axe = {};
 const meta = {};
 let refused = null;
+let refusedSlug = null;
+// A site that does not accept the session answers with its sign-in page, at once or from a script a moment later;
+// a picture of that page under the name of the page asked for would pass as evidence, so the run stops instead.
+const stillThere = (url, page) => {
+  if (storageState && movedAway(url, page.url())) {
+    throw new QaError(`${tag} ${url}: the browser ended on ${page.url()}, so the session in QA_STORAGE_STATE was not accepted (expired, made for another host, or the account may not open this page). Nothing is kept for this page; if it always redirects there, pass the final address.`);
+  }
+};
 try {
   for (const url of urls) {
     const slug = slugOf(url);
+    refusedSlug = slug;
     meta[url] = { slug, widths: {} };
     for (const width of WIDTHS) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', ...(storageState && { storageState }) });
       const page = await context.newPage();
       await page.goto(url, { waitUntil: 'load', timeout: 60000 });
-      // A site that does not accept the session answers with its sign-in page; a picture of that page under the
-      // name of the page asked for would pass as evidence, so the run stops here instead.
-      if (storageState && movedAway(url, page.url())) {
-        throw new QaError(`${tag} ${url}: the browser ended on ${page.url()}, so the session in QA_STORAGE_STATE was not accepted (expired, made for another host, or the account may not open this page). Nothing was written for this page; if it always redirects there, pass the final address.`);
-      }
+      stillThere(url, page);
       const capped = await page.evaluate(async (limit) => { // reveals content loaded on scroll
         let y = 0;
         for (; y < document.body.scrollHeight && y < limit; y += 500) {
@@ -83,6 +89,7 @@ try {
         document.querySelectorAll('.fc-consent-root').forEach((e) => e.remove());
         document.body.style.overflow = '';
       });
+      stillThere(url, page); // again after the wait: a script on the page may have sent the browser to the sign-in page
       const focus = process.env.FOCUS ? page.locator(process.env.FOCUS).first() : null;
       const box = focus && (await focus.count())
         ? await focus.evaluate((e) => {
@@ -120,8 +127,10 @@ try {
   await browser.close();
 }
 if (refused) {
-  // Files of an earlier run with this tag must not stand in for the run that failed.
+  // Nothing may stand in for the run that failed: not the axe and meta files of an earlier run with this tag,
+  // and not the refused page's pictures, from an earlier run or from the widths taken before the refusal.
   for (const kind of ['axe', 'meta']) fs.rmSync(`${out}/${tag}-${kind}.json`, { force: true });
+  for (const width of WIDTHS) for (const part of ['', '-focus', '-fold']) fs.rmSync(`${out}/${tag}-${refusedSlug}-${width}${part}.png`, { force: true });
   console.error(refused.message);
   process.exit(1);
 }

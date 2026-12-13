@@ -1,13 +1,16 @@
 # What to check so a deploy does not break indexing
 
-The meat only: 32 technical points in 7 sections. Tick each one, or record a named exception with a review date.
+No fluff: 32 technical points in 7 sections. Tick each one, or record a named exception with a review date.
+Generated from the same data as the printable PDF companions
+([EN](https://spoko.space/downloads/seo-tests-checklist-en.pdf), [PL](https://spoko.space/downloads/seo-tests-checklist-pl.pdf));
+the source of truth is `scripts/generate-seo-checklist-pdf.mjs` in spokospace/spoko.space.
 
 ## English
 
 ### 1 · Indexing: can Google see it at all
 
 - [ ] No stray `noindex`: meta robots, `googlebot` meta and `X-Robots-Tag` header clean on every indexable page.
-- [ ] Exactly one absolute self-canonical per page, on the production origin — never staging, never a prefix match.
+- [ ] Every indexable page has exactly one absolute self-canonical on the production origin, never staging; checks compare the parsed origin, not a string prefix.
 - [ ] One host only: `http`/`https`, `www`/apex and the platform hostname all 301 to the canonical host.
 - [ ] Sitemap lists only canonical 200 URLs, is linked from `robots.txt` (`Sitemap:`) and submitted in Search Console.
 - [ ] `robots.txt` blocks nothing indexable — including CSS/JS Google needs to render.
@@ -16,7 +19,7 @@ The meat only: 32 technical points in 7 sections. Tick each one, or record a nam
 ### 2 · URLs and redirects
 
 - [ ] Every changed/removed URL has a 301 to its closest live equivalent; the map is reviewed, not generated blind.
-- [ ] No redirect chains or loops (A→B→C), no rule shadowing a page the build emits.
+- [ ] No redirect chains (A to B to C) or loops, no rule shadowing a page the build emits.
 - [ ] Unknown URLs return a real 404 (not soft-404, not a redirect home); server errors return 5xx, not 200.
 - [ ] One URL form enforced: trailing slash, case and `index.html` variants redirect to the canonical form.
 - [ ] Internal links point at final URLs directly — no link relies on a redirect.
@@ -26,7 +29,7 @@ The meat only: 32 technical points in 7 sections. Tick each one, or record a nam
 - [ ] Main content, headings and links are in the served HTML, not injected after a click or only client-side.
 - [ ] Unique `title` and meta description per indexable page; one `h1`, logical `h2`/`h3` order.
 - [ ] Open Graph/Twitter tags present with a real 1200×630 image that resolves.
-- [ ] Images: descriptive `alt`, dimensions set, WebP/AVIF, lazy below the fold, hero image preloaded.
+- [ ] Images: descriptive `alt`, dimensions set, WebP/AVIF, lazy below the fold; the LCP image is never lazy and gets `fetchpriority="high"`.
 - [ ] Multilingual: `hreflang` pairs mutual with self-alternate; single-language pages are named exceptions.
 
 ### 4 · Internal linking and structure
@@ -44,70 +47,70 @@ The meat only: 32 technical points in 7 sections. Tick each one, or record a nam
 
 ### 6 · Performance (Core Web Vitals)
 
-- [ ] LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 on mobile — field data if available, lab data otherwise.
+- [ ] On mobile, at the 75th percentile: LCP within 2.5 s, INP within 200 ms, CLS at most 0.1, from CrUX or your own RUM. Field data if you have it, lab data otherwise (lab tests have no INP; TBT stands in).
 - [ ] HTTPS everywhere, no mixed content; compression (brotli/gzip) and cache headers on static assets.
 - [ ] No render-blocking bloat: critical CSS inlined or small, JS deferred, third-party scripts audited.
 - [ ] Mobile version has the same content and links as desktop (mobile-first indexing).
 
 ### 7 · Automate it, then monitor
 
-- [ ] Sections 1–5 run as tests on the built HTML (`dist/`) in CI and fail the build — parser, not regex.
+- [ ] Whatever in sections 1–5 the built HTML (`dist/`) can show runs as CI tests that fail the build, read with a parser, not regex. Headers, status codes and redirects go to the post-deploy smoke test.
 - [ ] Exceptions are explicit `{ path, reason, reviewBy }`; stale or expired ones fail.
-- [ ] Post-deploy smoke test: key URLs 200, canonical/`noindex` as expected, sitemap fetchable by Googlebot.
-- [ ] Search Console: sitemap status “Success”, indexing report reviewed weekly, coverage drops investigated.
-- [ ] Handing to an agent: brief names the artefact, the contracts above and seeded-failure acceptance tests.
+- [ ] Post-deploy smoke test: key URLs 200, canonical/`noindex` as expected, sitemap fetchable by Googlebot, analytics (GA4/GTM, Meta Pixel) still sending page views and conversions after consent.
+- [ ] Search Console: sitemap status “Success”, indexing report reviewed weekly, coverage drops investigated. CrUX covers a rolling 28-day window, so a deploy shows there weeks later; RUM (e.g. SpeedCurve, DebugBear) shows it sooner.
+- [ ] Handing it to an agent: the brief names what to test, the contracts above, and acceptance tests that seed known failures.
 
 ## Polski
 
 ### 1 · Indeksowanie: czy Google w ogóle to widzi
 
-- [ ] Brak przypadkowego `noindex`: meta robots, meta `googlebot` i nagłówek `X-Robots-Tag` czyste na każdej stronie indeksowalnej.
-- [ ] Dokładnie jeden bezwzględny canonical na siebie, na produkcyjnym originie — nigdy staging, nigdy dopasowanie po prefiksie.
-- [ ] Jeden host: `http`/`https`, `www`/apex i hostname platformy przekierowują 301 na host kanoniczny.
-- [ ] Sitemapa zawiera tylko kanoniczne adresy 200, jest podlinkowana w `robots.txt` (`Sitemap:`) i zgłoszona w Search Console.
-- [ ] `robots.txt` nie blokuje niczego indeksowalnego — w tym CSS/JS potrzebnych Google do renderu.
-- [ ] Staging/preview ma `noindex` albo autoryzację, a ta ochrona nie może wyciec do buildu produkcyjnego.
+- [ ] Żadna strona indeksowalna nie ma przypadkowego `noindex` w meta robots, meta `googlebot` ani w nagłówku `X-Robots-Tag`.
+- [ ] Każda strona indeksowalna ma dokładnie jeden bezwzględny canonical na siebie w domenie produkcyjnej, nigdy na stagingu. Test porównuje sparsowany origin, a nie początek adresu.
+- [ ] Strona działa pod jednym hostem: `http`, wersja z `www` lub bez `www` i adres platformy hostingowej przekierowują 301 na host kanoniczny.
+- [ ] Sitemapa zawiera tylko adresy kanoniczne, które zwracają 200, jest podlinkowana w `robots.txt` (`Sitemap:`) i zgłoszona w Search Console.
+- [ ] `robots.txt` nie blokuje niczego, co ma być w indeksie, ani plików CSS i JS, których Google potrzebuje do renderowania.
+- [ ] Staging i podglądy mają `noindex` albo są za logowaniem, a ta blokada nie trafia do buildu produkcyjnego.
 
 ### 2 · Adresy i przekierowania
 
-- [ ] Każdy zmieniony/usunięty adres ma 301 na najbliższy żywy odpowiednik; mapa jest przeglądana, nie generowana w ciemno.
-- [ ] Brak łańcuchów i pętli przekierowań (A→B→C), żadna reguła nie zasłania wygenerowanej strony.
-- [ ] Nieistniejące adresy zwracają prawdziwe 404 (nie soft-404, nie redirect na główną); błędy serwera zwracają 5xx, nie 200.
-- [ ] Jedna forma adresu wymuszona: trailing slash, wielkość liter i warianty `index.html` przekierowują na formę kanoniczną.
-- [ ] Linki wewnętrzne wskazują wprost finalne adresy — żaden link nie opiera się na przekierowaniu.
+- [ ] Każdy zmieniony lub usunięty adres ma 301 na najbliższą działającą stronę, a mapę przekierowań ktoś przegląda, zamiast tylko generować ją skryptem.
+- [ ] Przekierowanie prowadzi od razu do celu, bez łańcuchów (A do B do C) i pętli, a żadna reguła nie przykrywa strony, którą generuje build.
+- [ ] Nieistniejący adres zwraca prawdziwe 404 (nie soft 404 i nie przekierowanie na główną), a błąd serwera 5xx, nie 200.
+- [ ] Każdy adres ma jedną formę: warianty z ukośnikiem na końcu lub bez, z wielkimi literami i z `index.html` przekierowują na kanoniczny.
+- [ ] Linki wewnętrzne prowadzą wprost do docelowych adresów i żaden nie przechodzi przez przekierowanie.
 
 ### 3 · Treść w HTML
 
-- [ ] Główna treść, nagłówki i linki są w serwowanym HTML, nie wstrzykiwane po kliknięciu ani tylko po stronie klienta.
-- [ ] Unikalny `title` i meta description na każdej stronie indeksowalnej; jeden `h1`, logiczna kolejność `h2`/`h3`.
-- [ ] Tagi Open Graph/Twitter obecne, z prawdziwym obrazem 1200×630, który się wczytuje.
-- [ ] Obrazy: opisowy `alt`, ustawione wymiary, WebP/AVIF, lazy poniżej pierwszego ekranu, obraz hero preloadowany.
-- [ ] Wielojęzyczność: pary `hreflang` wzajemne z self-alternate; strony jednojęzyczne to nazwane wyjątki.
+- [ ] Główna treść, nagłówki i linki są w HTML-u z serwera, a nie pojawiają się dopiero po kliknięciu albo po wykonaniu JavaScriptu.
+- [ ] Każda strona indeksowalna ma unikalny `title` i meta description, jeden `h1` i nagłówki `h2`/`h3` w logicznej kolejności.
+- [ ] Strona ma tagi Open Graph i Twitter z obrazem 1200×630, który naprawdę się wczytuje.
+- [ ] Obrazy mają opisowy `alt`, wymiary i format WebP/AVIF, a poniżej pierwszego ekranu ładują się leniwie. Obraz LCP nigdy nie jest leniwy i ma `fetchpriority="high"`.
+- [ ] Wersje językowe wskazują się nawzajem w `hreflang` i każda wskazuje też siebie, a strona bez tłumaczenia jest wpisana na listę wyjątków.
 
 ### 4 · Linkowanie wewnętrzne i struktura
 
-- [ ] Brak stron osieroconych: każda ważna strona osiągalna linkami wewnętrznymi, najlepiej do 3 kliknięć od głównej.
-- [ ] Brak martwych wewnętrznych `href`/`src`, kotwice wskazują istniejące `id`.
-- [ ] Anchory opisują cel; okruszki obecne z `BreadcrumbList` tam, gdzie istnieje hierarchia.
-- [ ] Cienkie/zduplikowane listingi (tagi, filtry, puste kategorie) mają `noindex` albo canonical wg jednej spisanej reguły.
+- [ ] Nie ma stron osieroconych: do każdej ważnej prowadzi link, najlepiej do 3 kliknięć od głównej.
+- [ ] Żaden wewnętrzny `href` ani `src` nie prowadzi donikąd, a link do fragmentu strony trafia w istniejące `id`.
+- [ ] Tekst linku mówi, dokąd prowadzi, a tam, gdzie jest hierarchia, strona ma okruszki z `BreadcrumbList`.
+- [ ] Ubogie i powielone listy (tagi, filtry, puste kategorie) mają `noindex` albo canonical według jednej, spisanej reguły.
 
 ### 5 · Dane strukturalne
 
-- [ ] JSON-LD parsuje się na każdym szablonie; `Organization`/`LocalBusiness`, `Article`/`Product` tam, gdzie ich miejsce.
-- [ ] Encje mają `@id`, odwołania działają, adresy `sameAs` to poprawny HTTPS, daty się parsują i mają kolejność.
-- [ ] Test wyników z elementami rozszerzonymi / walidator schema czysty na jednej stronie z każdego szablonu przed wydaniem.
+- [ ] JSON-LD parsuje się bez błędów w każdym szablonie, a `Organization`/`LocalBusiness` i `Article`/`Product` są tam, gdzie pasują.
+- [ ] Encje mają `@id`, odwołania działają, `sameAs` to poprawne HTTPS, a daty się parsują i idą po kolei.
+- [ ] Przed wydaniem po jednej stronie z każdego szablonu przechodzi bez błędów Test wyników z elementami rozszerzonymi albo walidator schema.org.
 
 ### 6 · Wydajność (Core Web Vitals)
 
-- [ ] LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 na mobile — dane polowe, jeśli są, inaczej laboratoryjne.
-- [ ] HTTPS wszędzie, brak mixed content; kompresja (brotli/gzip) i nagłówki cache na assetach statycznych.
-- [ ] Brak blokującego render balastu: krytyczny CSS inline albo mały, JS odroczony, skrypty firm trzecich przeaudytowane.
+- [ ] Na telefonach w co najmniej 75% wizyt LCP mieści się w 2,5 s, INP w 200 ms, a CLS w 0,1 według CrUX albo własnego RUM. Bez danych od użytkowników zostaje test laboratoryjny (INP zastępuje tam TBT).
+- [ ] Strona działa po HTTPS bez mixed content, a pliki statyczne mają kompresję (brotli/gzip) i nagłówki cache.
+- [ ] Nic zbędnego nie blokuje renderowania: krytyczny CSS jest wbudowany albo mały, JS odroczony, a skrypty zewnętrzne przejrzane.
 - [ ] Wersja mobilna ma tę samą treść i linki co desktop (indeksowanie mobile-first).
 
 ### 7 · Zautomatyzuj, potem monitoruj
 
-- [ ] Sekcje 1–5 działają jako testy na zbudowanym HTML (`dist/`) w CI i zatrzymują build — parser, nie regex.
-- [ ] Wyjątki są jawne `{ path, reason, reviewBy }`; nieaktualne i przeterminowane zatrzymują build.
-- [ ] Smoke test po deployu: kluczowe adresy 200, canonical/`noindex` jak oczekiwano, sitemapa pobieralna przez Googlebota.
-- [ ] Search Console: status sitemapy „Sukces”, raport indeksowania przeglądany co tydzień, spadki pokrycia wyjaśniane.
-- [ ] Zlecając agentowi: brief nazywa artefakt, kontrakty powyżej i testy akceptacyjne z zasianymi błędami.
+- [ ] Punkty z sekcji 1–5 widoczne w `dist/` sprawdzają testy w CI (parser, nie regex), które zatrzymują build. Nagłówki, kody i przekierowania sprawdza smoke test.
+- [ ] Każdy wyjątek ma postać `{ path, reason, reviewBy }`. Wyjątek dla usuniętej strony albo po terminie przeglądu zatrzymuje build.
+- [ ] Po deployu smoke test sprawdza, czy kluczowe adresy zwracają 200, canonical i `noindex` są takie, jak trzeba, Googlebot może pobrać sitemapę, a analityka (GA4/GTM, piksel Meta) po zgodzie nadal wysyła odsłony i konwersje.
+- [ ] W Search Console sitemapa ma stan „Sukces”, a raport indeksowania przeglądasz co tydzień i wyjaśniasz każdy spadek. CrUX obejmuje ostatnie 28 dni, więc regresję po deployu szybciej pokaże RUM (np. SpeedCurve, DebugBear).
+- [ ] Gdy zlecasz to agentowi, brief mówi, co testować, wymienia kontrakty z tej listy i testy akceptacyjne z celowo wprowadzonymi błędami.

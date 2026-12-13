@@ -1,6 +1,6 @@
 ---
 name: seo-deploy-check
-description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring. The checklist is the meat only; content strategy, link building and local SEO are out of scope.
+description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring. The checklist is technical checks only, no fluff; content strategy, link building and local SEO are out of scope.
 license: MIT
 ---
 
@@ -25,8 +25,9 @@ before judging anything; this file is the workflow around it.
 - **Failure output is pasteable.** File, rule and offending value in every
   message — it goes into an issue or an agent prompt as-is.
 - **Exceptions state expectations, they do not skip pages.** An exception
-  is `{ path, reason, reviewBy, expectNoindex, allowMissingCanonical,
-  allowCrossOriginCanonical }`. A stale exception (file gone) and an
+  is at least `{ path, reason, reviewBy }`, plus the expectations it
+  carries (`expectNoindex`, `allowMissingCanonical`,
+  `allowCrossOriginCanonical`). A stale exception (file gone) and an
   expired `reviewBy` fail the build.
 - **Severity follows determinism.** Block on discovery/indexing contracts;
   editorial budgets, external-link status and other noisy checks start as
@@ -87,5 +88,7 @@ verification, not release.
 ## Reference
 
 - [`ref/checklist.md`](ref/checklist.md) — the 32-point checklist
-  (EN + PL), the same content as the printable PDF companion to
-  <https://spoko.space/blog/seo-tests-in-ci/>.
+  (EN + PL), generated from the same data as the printable PDFs
+  ([EN](https://spoko.space/downloads/seo-tests-checklist-en.pdf),
+  [PL](https://spoko.space/downloads/seo-tests-checklist-pl.pdf)) that
+  accompany <https://spoko.space/blog/seo-tests-in-ci/>.

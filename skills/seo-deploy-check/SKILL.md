@@ -1,0 +1,91 @@
+---
+name: seo-deploy-check
+description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring. The checklist is the meat only; content strategy, link building and local SEO are out of scope.
+license: MIT
+---
+
+# SEO deploy check: what to verify so a deploy does not break indexing
+
+One procedure for three roles: the **author** proves a release keeps its
+indexing, the **reviewer** checks that proof, and the **agent brief** turns
+the checklist into acceptance criteria. The full checklist lives in
+[`ref/checklist.md`](ref/checklist.md) — 32 points in 7 sections. Read it
+before judging anything; this file is the workflow around it.
+
+## Ground rules
+
+- **Test the artefact that ships.** Checks read the built HTML (`dist/`,
+  `out/`, the staging copy for SSR/CMS), parsed with a real HTML parser
+  (`parse5`, `cheerio`, `DOMParser`), never regex over markup and never
+  source files alone. One fast source-level check may stay (frontmatter
+  schema, duplicate slugs, mutual translation pairs).
+- **Empty inventory is a failure.** A check that examined zero pages is
+  broken, not green. Every check prints its inventory (pages, links,
+  schema nodes) so a silent coverage drop shows in the log.
+- **Failure output is pasteable.** File, rule and offending value in every
+  message — it goes into an issue or an agent prompt as-is.
+- **Exceptions state expectations, they do not skip pages.** An exception
+  is `{ path, reason, reviewBy, expectNoindex, allowMissingCanonical,
+  allowCrossOriginCanonical }`. A stale exception (file gone) and an
+  expired `reviewBy` fail the build.
+- **Severity follows determinism.** Block on discovery/indexing contracts;
+  editorial budgets, external-link status and other noisy checks start as
+  warnings. A warning nobody reads gets promoted, narrowed or deleted.
+- **Name the scope boundary.** What the check cannot see (`X-Robots-Tag`
+  and other headers, status codes, external links, wildcard redirects) is
+  written down and covered elsewhere — post-deploy smoke test or a
+  scheduled checker — never silently skipped.
+
+## Workflow
+
+### 1. Before the release (author)
+
+1. Identify the artefact: build output directory, or a crawlable staging
+   copy for SSR/CMS. Note the production origin; every canonical and
+   sitemap assertion compares against it by parsed `URL.origin`, not
+   string prefixes.
+2. Run the checklist sections in order — indexing first, it is the
+   blocker. For each point: pass, fail, or named exception. No "probably".
+3. URL changes ship with a reviewed 301 map: every removed/renamed URL to
+   its closest live equivalent, no chains, no rule shadowing an emitted
+   page, internal links updated to final URLs.
+4. Where a point can be automated, automate it in the same PR: checks in
+   `postbuild`/CI that fail the build, with the exception list and scope
+   boundary documented next to the code.
+
+### 2. Gates
+
+Name the layers and do not confuse them: source check in `prebuild` →
+post-build checks inside the build → fast `pre-push` hook (early feedback,
+skippable with `--no-verify`, so never the only gate) → full gate before
+merge → hosted build (Cloudflare Pages, Netlify, …) as the deployment
+gate, re-running the checks. CI: required status check on the PR, pinned
+action majors, and never cache the build output between runs.
+
+### 3. After the deploy
+
+1. Smoke test: key URLs return 200, canonical/`noindex` headers as
+   expected, one host only (http/https, www/apex, platform hostname all
+   301), sitemap fetchable by Googlebot (bot protection can challenge it).
+2. Search Console: sitemap status "Success", indexing report reviewed
+   weekly, coverage drops investigated, not shrugged at.
+3. Monthly: exceptions and translation debt audited, external links
+   checked, ignored warnings promoted, narrowed or deleted.
+
+### 4. Briefing an agent
+
+The brief names: the artefact under test, the parser to use, the three
+indexing sets (emitted routes, sitemap URLs, intended-indexable pages),
+which checks already exist, and the production origin. Acceptance is
+seeded failures, not a green run alone: a staging canonical, a stray
+`noindex`, a shadowed redirect and a stale exception each fail the build;
+the clean build passes. The agent reports inventory counts and the exact
+commands run — "tests pass" without scope is not accepted. Merge and
+deploy still need the owner's explicit approval; this skill authorises
+verification, not release.
+
+## Reference
+
+- [`ref/checklist.md`](ref/checklist.md) — the 32-point checklist
+  (EN + PL), the same content as the printable PDF companion to
+  <https://spoko.space/blog/seo-tests-in-ci/>.

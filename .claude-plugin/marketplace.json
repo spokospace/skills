@@ -4,13 +4,13 @@
     "name": "spoko.space"
   },
   "metadata": {
-    "description": "Claude Code skills for the spokospace stack: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), before/after QA screenshots.",
+    "description": "Claude Code skills for the spokospace stack: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), before/after QA screenshots, technical SEO deployment checks.",
     "version": "1.2.0"
   },
   "plugins": [
     {
       "name": "spoko",
-      "description": "Filament v5 conventions, multi-agent Laravel and frontend code review, feature planning with a research document, a spec and clickable mockups of interface decisions, and before/after visual regression screenshots with axe.",
+      "description": "Filament v5 conventions, multi-agent Laravel and frontend code review, feature planning with a research document, a spec and clickable mockups of interface decisions, before/after visual regression screenshots with axe, and technical SEO deployment verification (indexing contract, redirects, SEO tests in CI).",
       "source": "./",
       "strict": false,
       "skills": [
@@ -19,7 +19,8 @@
         "./skills/laravel-review",
         "./skills/plan-prototype",
         "./skills/plan-spec",
-        "./skills/qa-screenshots"
+        "./skills/qa-screenshots",
+        "./skills/seo-deploy-check"
       ]
     }
   ]

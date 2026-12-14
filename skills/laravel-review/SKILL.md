@@ -17,12 +17,12 @@ If the project is not Laravel (no `composer.json` with `laravel/framework`), exp
 
 ## Phase 0: Detect stack
 
-Read in parallel and build a "stack manifest" string that you pass into every agent prompt below:
+Inspect these files in parallel when supported and build a "stack manifest" string that you pass into every agent prompt below:
 
 - Terminal: `cat composer.json | head -30` — get `require.php` and direct deps
-- `Bash`: `cat composer.lock 2>/dev/null | grep -E '"name"|"version"' | head -200 | grep -B1 -E 'laravel/framework|filament/filament|livewire/livewire|spatie/laravel-permission|spatie/laravel-activitylog|laravel/horizon|laravel/sanctum|laravel/passport|nesbot/carbon'` — versions of key packages
-- `Bash`: `cat package.json 2>/dev/null | head -40` — Tailwind / Alpine / Vite versions
-- `Bash`: `cat artisan 2>/dev/null | head -5` — confirms it's a Laravel root
+- Terminal: `cat composer.lock 2>/dev/null | grep -E '"name"|"version"' | head -200 | grep -B1 -E 'laravel/framework|filament/filament|livewire/livewire|spatie/laravel-permission|spatie/laravel-activitylog|laravel/horizon|laravel/sanctum|laravel/passport|nesbot/carbon'` — versions of key packages
+- Terminal: `cat package.json 2>/dev/null | head -40` — Tailwind / Alpine / Vite versions
+- Terminal: `cat artisan 2>/dev/null | head -5` — confirms it's a Laravel root
 
 Build manifest like:
 ```
@@ -98,7 +98,7 @@ Low:      <count>
 
 **Step 3 — Fix policy**:
 
-- **Critical / High** → fix automatically. Apply each as an `Edit`, then show the user the resulting diff at the end with: "Applied N fixes for Critical/High findings."
+- **Critical / High** → fix automatically. Apply each as an file-edit operation, then show the user the resulting diff at the end with: "Applied N fixes for Critical/High findings."
 - **Medium** → for each, present:
   ```
   [Medium] file.blade.php:42 — pattern label

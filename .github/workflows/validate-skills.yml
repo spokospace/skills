@@ -15,3 +15,22 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate skills and manifests
         run: python3 scripts/validate_skills.py
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The runtime qa.sh installs on first use, so the browser tests run instead of skipping.
+      - name: Install the qa-screenshots runtime
+        run: |
+          mkdir -p "$HOME/.cache/qa-screenshots"
+          cp skills/qa-screenshots/scripts/package.json "$HOME/.cache/qa-screenshots/"
+          cd "$HOME/.cache/qa-screenshots" && npm install --omit=dev --no-audit --no-fund
+      - name: Run the skills' script tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node --test "skills/**/*.test.mjs"

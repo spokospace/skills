@@ -15,6 +15,7 @@ const script = join(dirname(fileURLToPath(import.meta.url)), 'shots.mjs');
 const STAND_IN = `
 import { writeFileSync } from 'node:fs';
 const [, , , out, tag, ...urls] = process.argv;
+if (process.env.QA_WIDTHS !== '375,768,1440') { console.error('QA_WIDTHS is ' + process.env.QA_WIDTHS); process.exit(3); }
 const pages = {}, axe = {};
 urls.forEach((url, index) => {
   const slug = 'page' + index;

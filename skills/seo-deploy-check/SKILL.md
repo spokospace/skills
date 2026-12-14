@@ -55,7 +55,8 @@ before judging anything; this file is the workflow around it. A migration
    updated to final URLs.
 4. Where a point can be automated, automate it in the same PR: checks in
    `postbuild`/CI that fail the build, with the exception list and scope
-   boundary documented next to the code.
+   boundary documented next to the code. `scripts/check-seo.mjs` covers the
+   indexing contract on the built HTML; start there before writing your own.
 
 ### 2. Gates
 
@@ -71,6 +72,8 @@ action majors, and never cache the build output between runs.
 1. Smoke test: key URLs return 200, canonical/`noindex` headers as
    expected, one host only (http/https, www/apex, platform hostname all
    301), sitemap fetchable by Googlebot (bot protection can challenge it).
+   `scripts/redirect-check.mjs` runs the URL part: key URLs as 200 rows,
+   host variants as 301 rows to the canonical host.
 2. Search Console: sitemap status "Success", indexing report reviewed
    weekly, coverage drops investigated, not shrugged at.
 3. Monthly: exceptions and translation debt audited, external links
@@ -100,7 +103,8 @@ order:
    per channel, CrUX history). Neither can be done after the switch.
 2. The redirect test runs the whole inventory on staging, then the same list
    on production right after the switch. The launch condition is 100%
-   matching.
+   matching. `scripts/redirect-check.mjs map.csv --base <staging origin>`
+   does the staging run; the same map without `--base` the production one.
 3. Measurement and off-site references (GA4/GTM, Meta Pixel, Search Console
    verification, Google Ads final URLs, Merchant Center, Meta domain) are
    checked on launch day. The agent lists what each needs for the owner; it
@@ -108,6 +112,33 @@ order:
 4. For 30 days: the indexing report every few days, 404s with impressions
    redirected the same day, a URL-by-URL comparison with "before". Redirects
    stay for at least a year.
+
+## Scripts
+
+Node 18+ scripts in [`scripts/`](scripts/), each with tests
+(`node --test '<this skill>/scripts/*.test.mjs'`). Exit 0 = clean,
+1 = findings (one pasteable line each: URL or file, rule, value), 2 = wrong
+call or nothing checked.
+
+- [`redirect-check.mjs`](scripts/redirect-check.mjs)
+  `<map.csv> [--base <origin>]`: every row of an `old,status,target` map
+  against what it says: the exact status (200, 301, 302, 307, 308, 404, 410),
+  a Location that resolves to the target, a target that answers 200 (no
+  chains), no `noindex` in `X-Robots-Tag` on 200 rows. No dependencies; run
+  it from the skill's directory. `--base` swaps every origin, so one map runs
+  on staging and on production.
+- [`check-seo.mjs`](scripts/check-seo.mjs)
+  `--origin <url> [--dist dist] [--exceptions seo-exceptions.json]`: the
+  indexing contract on the built HTML, read with `parse5` (installed in the
+  project; the script finds it from the project root): stray `noindex`, one
+  absolute canonical on the production origin, JSON-LD that parses. Exceptions
+  carry a reason and `reviewBy`; a key with `*` is one written rule for a group
+  (`tag/**`); stale and expired exceptions fail; redirect stubs are skipped.
+  Wire it into `postbuild`.
+
+Neither script replaces the checklist: headers other than `X-Robots-Tag`,
+`robots.txt`, structured-data meaning and Search Console stay manual or
+belong to the project's own checks.
 
 ## Reference
 

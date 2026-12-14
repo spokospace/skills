@@ -1,14 +1,12 @@
-$dest = "$env:USERPROFILE\.claude\skills"
-$src  = "$PSScriptRoot\skills"
+$ErrorActionPreference = "Stop"
 
-New-Item -ItemType Directory -Force $dest | Out-Null
-
-Get-ChildItem -Path $src -Directory | ForEach-Object {
-    $target = Join-Path $dest $_.Name
-    # Replace, not merge: Copy-Item into an existing folder would nest the new copy inside the old one.
-    if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-    Copy-Item -Path $_.FullName -Destination $target -Recurse -Force
-    Write-Host "Installed: $($_.Name)"
+if (-not (Get-Command npx -ErrorAction SilentlyContinue)) {
+    Write-Error "Node.js and npm/npx are required. Install them from https://nodejs.org/."
+    exit 1
 }
 
-Write-Host "Done. Restart Claude Code to pick up new skills."
+# Installs every skill into every agent currently supported by the Skills CLI.
+& npx --yes skills add spokospace/skills --global --all --yes
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}

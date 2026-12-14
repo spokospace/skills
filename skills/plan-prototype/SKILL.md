@@ -6,7 +6,7 @@ license: MIT
 
 # Mock up an interface decision: a few variants to click through
 
-`/plan-prototype [--auto] <spec path | issue number | question in words> [--revise <revision folder>]`
+`plan-prototype [--auto] <spec path | issue number | question in words> [--revise <revision folder>]`
 
 The result is one folder and a result block. No application code changes.
 

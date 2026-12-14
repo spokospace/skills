@@ -1,26 +1,26 @@
 ---
 name: frontend-review
-description: Specialized multi-agent code review for Vue/React/Astro frontend stacks. Four parallel specialist agents (a11y, frontend-quality, layout-perf, test-coverage) with concrete checklists harvested from real Copilot/CodeRabbit reviews on the polo-blue catalog + sale (~60 findings across the tire-calculator mobile redesign and sale-navbar/drawer PRs). Covers Astro SSG-specific traps (i18n race, hot-path bloat, raw script paths), drawer/modal patterns (pointer-events leak, focus-visible vs global reset, lazy-load on hidden), and breakpoint half-pixel gaps. Auto-applies high-confidence fixes, proposes medium with diffs, lists low. Use before commit/PR on Vue/React components, Astro pages, Tailwind/UnoCSS styles, or Playwright VRT specs — richer stack-aware findings than the generic /simplify.
+description: Reviews Vue, React, Astro, Tailwind/UnoCSS and Playwright changes using four specialist checklists (accessibility, frontend quality, layout/performance, and test coverage). Use before committing or opening a PR for frontend changes. Delegates checks in parallel when subagents are available; otherwise runs them sequentially. Applies high-confidence fixes, proposes medium-risk fixes, and reports low-priority findings.
 ---
 
 # Frontend Code Review
 
-Multi-agent code review tailored to Vue 3 + Astro + Tailwind/UnoCSS + Playwright VRT stacks (and React/Next where applicable).
+Specialist code review tailored to Vue 3 + Astro + Tailwind/UnoCSS + Playwright VRT stacks (and React/Next where applicable).
 
 ## When to use
 
-- User invokes `/frontend-review`
-- Project root has `package.json` with `vue`, `react`, `astro`, or `@playwright/test`
-- Reviewing component files (`.vue`, `.tsx`, `.jsx`, `.astro`), styles, or visual tests
-- More thorough than `/simplify` for this stack — checklists are concrete patterns, not generic principles
+- The user explicitly asks for a frontend code review, or the host selects this skill for a review task.
+- The project root has `package.json` with `vue`, `react`, `astro`, or `@playwright/test`.
+- The change touches component files (`.vue`, `.tsx`, `.jsx`, `.astro`), styles, or visual tests.
+- These checklists provide stack-specific findings beyond a generic cleanup pass.
 
 ## Phase 0: Detect stack
 
-Run these in parallel and build a "stack manifest" string passed to every agent:
+Inspect these in parallel when supported and build a "stack manifest" string for the specialist reviews:
 
-- `Bash`: `cat package.json | head -60` — direct deps (framework: vue/react/astro/svelte/solid)
-- `Bash`: `ls -d tests/visual __screenshots__ 2>/dev/null` — VRT presence
-- `Bash`: `cat playwright.config.* 2>/dev/null | head -40` — VRT config
+- Terminal: `cat package.json | head -60` — direct deps (framework: vue/react/astro/svelte/solid)
+- Terminal: `ls -d tests/visual __screenshots__ 2>/dev/null` — VRT presence
+- Terminal: `cat playwright.config.* 2>/dev/null | head -40` — VRT config
 
 Manifest example:
 ```
@@ -36,11 +36,11 @@ If a field is unknown, note `unknown`; agents adapt.
 
 Capture the full diff — every agent gets it for cross-file context.
 
-## Phase 2: Launch 4 specialist agents in parallel
+## Phase 2: Run the 4 specialist reviews
 
-Send a SINGLE message with 4 `Agent` tool calls so they run concurrently.
+When the host supports subagents or delegated tasks, launch the four specialists concurrently. Give each specialist the full diff, the stack manifest, its complete domain checklist, and the output format below. If the host has no subagent capability, perform the same four reviews sequentially yourself. Do not omit a domain just because parallel delegation is unavailable.
 
-Each agent gets: the full diff, the stack manifest, its domain checklist (Read it from `ref/`, table below), and this output format:
+Each agent gets: the full diff, the stack manifest, its domain checklist (read it from `ref/`, table below), and this output format:
 
 ```
 [Severity: Critical/High/Medium/Low] <one-line finding>
@@ -53,7 +53,7 @@ End with a tally: `Critical: N | High: N | Medium: N | Low: N`.
 
 ### Agent checklists (reference files)
 
-Each agent's domain checklist lives in a reference file next to this skill. For every agent, `Read` its file and paste the FULL contents into that agent's prompt — subagents do not inherit this skill's context:
+Each specialist's domain checklist lives in a reference file next to this skill. Read the complete file and include it in that specialist's instructions; delegated agents may not inherit the parent skill's loaded context:
 
 | # | Agent | Domain | Checklist |
 |---|-------|--------|-----------|
@@ -76,12 +76,12 @@ Each agent's domain checklist lives in a reference file next to this skill. For 
 
 - **CI infrastructure findings hiding in plain sight**: `pnpm.onlyBuiltDependencies` + lockfile mismatch can `ERR_PNPM_IGNORED_BUILDS` even when allowlist looks correct (the lockfile's `settings` block must agree). Pin pnpm version if `pnpm@latest` regresses.
 - **PR scope leakage**: "desktop unchanged" / "no behavior change" claims in the PR description must match the diff. If they don't, fix the diff or the description.
-- **Imports + first usage in one Edit**: when adding a new symbol, the import and the first reference must be in the same Edit call. ESLint/Pint/Ruff/goimports-style auto-strippers run on save and delete imports without references. (This is a global rule that applies to ALL edits, not just reviews.)
+- **Imports + first usage in one Edit**: when adding a new symbol, the import and the first reference must be in the same file-edit operation. ESLint/Pint/Ruff/goimports-style auto-strippers run on save and delete imports without references. (This is a global rule that applies to ALL edits, not just reviews.)
 
 ## What this skill is NOT for
 
-- Generic principles already covered by `/simplify` (extract helper, remove dead code, etc.) — those are stack-agnostic.
-- Backend/API review (route handlers, ORM, migrations) — use `/laravel-review` or a backend-specific tool.
+- Generic cleanup (extracting helpers, removing dead code, and similar stack-agnostic work) is outside this skill's scope.
+- Backend/API review (route handlers, ORM, migrations) — use the `laravel-review` skill or a backend-specific review workflow.
 - Design/UX critique — this is code review, not visual design feedback.
 
 ## Provenance

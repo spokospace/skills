@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-DEST="$HOME/.claude/skills"
-SRC="$(cd "$(dirname "$0")/skills" && pwd)"
+if ! command -v npx >/dev/null 2>&1; then
+  echo "Node.js and npm/npx are required. Install them from https://nodejs.org/." >&2
+  exit 1
+fi
 
-mkdir -p "$DEST"
-
-for skill_dir in "$SRC"/*/; do
-  name=$(basename "$skill_dir")
-  # Replace, not merge: cp -r into an existing folder would nest the new copy inside the old one.
-  rm -rf "${DEST:?}/$name"
-  cp -r "$skill_dir" "$DEST/$name"
-  echo "Installed: $name"
-done
-
-echo "Done. Restart Claude Code to pick up new skills."
+# Installs every skill into every agent currently supported by the Skills CLI.
+exec npx --yes skills add spokospace/skills --global --all --yes

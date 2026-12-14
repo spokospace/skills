@@ -82,6 +82,10 @@ def validate_skill(skill_dir: Path) -> List[str]:
         )
 
     for markdown in skill_dir.rglob("*.md"):
+        # Assets may be templates for generated output; their future links are
+        # placeholders by design, not broken links in the skill's instructions.
+        if markdown.relative_to(skill_dir).parts[0] == "assets":
+            continue
         content = markdown.read_text(encoding="utf-8")
         for match in LINK_RE.finditer(content):
             target = local_link_target(match.group(1))

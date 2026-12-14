@@ -49,7 +49,7 @@ function diff(name, beforeChecks, afterChecks) {
   const result = spawnSync(process.execPath, [join(root, 'diff.mjs'), dir], { encoding: 'utf8' });
   return { code: result.status, report: readFileSync(join(dir, 'qa-diff-before-after.md'), 'utf8'), output: result.stdout + result.stderr };
 }
-const width = (findings, axe = []) => ({ findings, axe, contrast: { undecided: 0, measured: 0, failed: 0, unmeasured: 0, skipped: 0 } });
+const width = (findings, axe = []) => ({ findings, axe, contrast: { undecided: 0, measured: 0, failed: 0, decorative: 0, unmeasured: 0, skipped: 0 } });
 const row = (report, status, check) => report.split('\n').find((line) => line.startsWith(`| ${status} |`) && line.includes(`| ${check} |`));
 
 test('new and worse layout findings count; ones already there and fixed ones are listed only', { skip }, () => {

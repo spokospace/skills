@@ -1,6 +1,8 @@
 // Text contrast from pixels, for the text axe leaves undecided (its color-contrast "incomplete": text over an image,
-// a gradient, a pseudo-element or another element, where axe cannot know the background). shots.mjs photographs the
-// box of such text with the text made transparent, and these functions judge the text colour against what is behind.
+// a gradient, a pseudo-element or another element, where axe cannot know the background). shots.mjs captures each
+// such text twice, shown and hidden: the pixels that differ are the ones its letters paint, the hidden capture holds
+// what is behind them, and these functions judge the text colour against that. Only the letters count, not the box
+// around them: a box also takes in the neighbours (a bar beside a chart label, a swatch beside its name).
 // No dependencies, so the arithmetic is tested without a browser.
 
 /** WCAG 2 relative luminance of an sRGB colour, channels 0–255. */
@@ -44,15 +46,16 @@ export function required({ expected, fontSize, fontWeight }) {
   return px >= 24 || (bold && px >= 18.66) ? 3 : 4.5;
 }
 
-// The background under text over a photo is never one colour. Judged by its worst 5%: one stray highlight does not
-// fail a heading, but text that crosses a light patch does. A starting value, to be tuned on real pages.
+// The background under text over a photo is never one colour. Judged by its worst 5% of the letters' pixels: one
+// stray highlight does not fail a heading, but text that crosses a light patch does. A starting value, to be tuned on
+// real pages.
 export const WORST_SHARE = 0.05;
 
 /**
  * Contrast of text colour `fg` ([r, g, b, a], a 0–1, already multiplied by the element's opacity) against the
- * background pixels in `rgba` (an RGBA byte buffer of the text's box with the text hidden). Translucent text is
- * blended over each pixel, as the browser paints it. Returns the ratio that all but the worst WORST_SHARE of the
- * background meets, and the median for the report.
+ * background pixels in `rgba` (an RGBA byte buffer, from glyphBackground). Translucent text is blended over each
+ * pixel, as the browser paints it. Returns the ratio that all but the worst WORST_SHARE of the background meets, and
+ * the median for the report; null for no pixels.
  */
 export function backgroundContrast(fg, rgba, share = WORST_SHARE) {
   const [fr, fgG, fb, fa = 1] = fg;
@@ -66,4 +69,23 @@ export function backgroundContrast(fg, rgba, share = WORST_SHARE) {
   ratios.sort((a, b) => a - b);
   const at = (q) => ratios[Math.min(ratios.length - 1, Math.floor(q * ratios.length))];
   return { worst: at(share), median: at(0.5), pixels: ratios.length };
+}
+
+/**
+ * What is behind the letters of one text: `shown` and `hidden` are RGBA buffers of the same capture, `width` pixels
+ * wide, with the text painted and with it made transparent; `box` ({ x, y, width, height }, whole pixels) is the
+ * text's box in that capture. Every pixel of the box that differs between the two is one the letters paint (their
+ * anti-aliased edges included), and its colour in `hidden` is the background there. Returns those colours as an RGBA
+ * buffer, for backgroundContrast.
+ */
+export function glyphBackground(shown, hidden, width, box) {
+  const height = Math.floor(shown.length / 4 / width);
+  const out = [];
+  for (let y = Math.max(0, box.y); y < Math.min(height, box.y + box.height); y++) {
+    for (let x = Math.max(0, box.x); x < Math.min(width, box.x + box.width); x++) {
+      const i = (y * width + x) * 4;
+      if (shown[i] !== hidden[i] || shown[i + 1] !== hidden[i + 1] || shown[i + 2] !== hidden[i + 2]) out.push(hidden[i], hidden[i + 1], hidden[i + 2], 255);
+    }
+  }
+  return Uint8Array.from(out);
 }

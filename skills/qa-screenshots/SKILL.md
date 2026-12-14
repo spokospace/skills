@@ -103,18 +103,18 @@ worth a look.
 |---|---|---|
 | `page-scroll` | the page scrolls sideways; names the outermost elements that stick out | high |
 | `cut-off` | `overflow-x: hidden` on html/body hides the scroll, and a control, link or meaningful image is cut in half (decoration and panels wholly off canvas are left alone) | high |
-| `text-cut` | text partly cut by a box (`overflow: hidden`, a fixed height after wrapping) or by the window; with an ellipsis or a line clamp it is deliberate and `low` (`medium` in a table) | high |
-| `text-covered` | an opaque element over the middle of a text's first line; a fixed or sticky bar counts only at the very top or bottom of the page, where nothing can scroll it away | high |
+| `text-cut` | text partly cut by a box (`overflow: hidden`, a fixed height after wrapping) or by the window; with an ellipsis or a line clamp it is deliberate and `low` (`medium` in a table). Letters in `overflow: hidden` spans with a tight line height (an animated heading) are not cut: up to a third of the font size past the box is the font's own height | high |
+| `text-covered` | an opaque element over the middle of a text's first line (an inline SVG counts where its shapes paint, not over its whole box; anything faded under 50% does not count); a fixed or sticky bar counts only when no scroll position brings the text out from under it: a fixed header over the top of the hero, a bottom bar over the end of a page that leaves no room for it | high |
 | `text-invisible` | text in the content left at opacity under 0.1 or with a transparent fill (a fade-in that never ran); menus, dialogs, tooltips and gradient text are left alone | high |
-| `small-text` | text under 12 px after `transform: scale` and `zoom`; one finding per page with the count | medium |
+| `small-text` | text under 12 px after `transform: scale` and `zoom`; one finding per page with the count; `medium` when some of it is under 10 px | low |
 | `table-overflow` | a table wider than its room with nothing to scroll it | high |
 | `table-wide` | a table more than twice the width of its scroll box (over three times: `high`) | medium |
 | `table-first-column` | a table over 1.5 times its scroll box, three or more columns, the first column not sticky: the reader loses the row | low |
-| `table-broken-words` | cells with more lines than words: words broken in the middle | medium |
+| `table-broken-words` | cells where a word is spread over two or more lines (`word-break`, `overflow-wrap` in a column too narrow for it); a break after a hyphen, dash or slash is where a line may end and does not count; a word over three lines or more is `high` | medium |
 | `table-narrow-column` | cells with four or more lines of under 10 characters each | medium |
 | `table-small-text` | text in a table under 12 px, after scaling | medium |
 | `table-headers-hidden` | the header row is hidden at this width (a card layout) and the cells carry no column label (`::before` from `data-label`, or the header text in the cell) | high |
-| `contrast` | text axe left undecided (over an image, a gradient, a pseudo-element) whose colour fails 4.5:1 (3:1 for large text) against the worst 5% of the pixels behind it | high |
+| `contrast` | text axe left undecided (over an image, a gradient, a pseudo-element) whose colour fails 4.5:1 (3:1 for large text) against the worst 5% of the pixels behind its letters | high |
 
 Why tables get checks of their own: WCAG 1.4.10 (Reflow) exempts two-dimensional content such as data tables from
 "no horizontal scrolling", so a table in a scroll box passes axe and every reflow check however unreadable it is on a
@@ -122,10 +122,15 @@ phone. These are readability limits beyond WCAG; 2×, 1.5×, 4 lines, 10 charact
 starting values, set in `layout.mjs` and `contrast.mjs`.
 
 Contrast: axe decides text contrast where it can compute the background; where it cannot, it reports the text as
-"incomplete", which an axe gate never fails. `shots` photographs the box of each such text with the text made
-transparent (up to 20 per page and width) and judges the text colour against every pixel behind it, so text over a
-photo fails when it crosses a light patch, not because of one stray highlight. The report counts what axe left
-undecided and how much of it could be measured (not measurable: text in a frame or a shadow root, gradient text).
+"incomplete", which an axe gate never fails. `shots` captures the page around each such text (up to 400 per page and
+width) twice, with the text shown and with it made transparent: the pixels that differ are the ones its letters
+paint, and the text colour is judged against what is behind them in the second capture. Only the letters count, not
+the box around them, which also takes in the neighbours (a bar beside a chart label, a swatch beside its name); text
+over a photo fails when its letters cross a light patch, not because of one stray highlight. Texts whose boxes
+overlap (a link in a paragraph) are hidden in turns. The report counts what axe left undecided, how much of it was
+measured, what was left as decoration (`aria-hidden` text that no ancestor's `aria-label` repeats, which WCAG 1.4.3
+exempts) and what could not be measured (text in a frame or a shadow root, gradient text, text covered where it
+stands). A text shadow is hidden with the text, so a halo that lifts the contrast does not count.
 
 A finding that is wrong for your page (a deliberate ellipsis, an overlap that is the design) stays `already there`
 in every later comparison, so it does not block; say in the PR why a `new` one is fine.

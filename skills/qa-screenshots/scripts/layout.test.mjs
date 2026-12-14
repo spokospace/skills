@@ -94,7 +94,32 @@ test('a fixed header over the top of the content counts, as nothing can scroll i
     <main><h1>Hidden headline</h1>${`<p>${LONG}</p>`.repeat(20)}</main>`);
   const f = one(findings, 'text-covered');
   assert.equal(f.key, 'Hidden headline');
-  assert.match(f.detail, /fixed or sticky, at the top of the page/);
+  assert.match(f.detail, /fixed or sticky; no scroll position shows the text/);
+});
+
+test('a bar fixed at the bottom covers only what cannot scroll out from under it, smooth scrolling or not', { skip }, async () => {
+  const bar = '<div style="position:fixed;left:0;right:0;bottom:0;height:120px;background:#123"><p style="color:#fff">We use cookies</p></div>';
+  // Text at the bottom of the first screen scrolls up and out from under the bar, and the page leaves room for the
+  // bar at its end: nothing to report.
+  const scrolls = await check(`<main>${`<p>${LONG}</p>`.repeat(20)}</main>${bar}`, { css: 'html{scroll-behavior:smooth}body{padding-bottom:120px}' });
+  assert.deepEqual(scrolls.filter((f) => f.check === 'text-covered'), []);
+  // Without that room the end of the page stays under it: covered for good.
+  const stuck = await check(`<main>${`<p>${LONG}</p>`.repeat(20)}</main><footer><p>Last line of the footer</p></footer>${bar}`, { css: 'html{scroll-behavior:smooth}' });
+  const covered = stuck.filter((f) => f.check === 'text-covered');
+  assert.ok(covered.some((f) => f.key === 'Last line of the footer'), JSON.stringify(covered));
+  assert.ok(covered.length <= 2, JSON.stringify(covered)); // the footer and the paragraph above it, not the page
+});
+
+test('an icon box, an arrow faded out and letters in overflow: hidden spans do not count as covering or cutting text', { skip }, async () => {
+  const findings = await check(`<main>
+      <ul style="position:relative;list-style:none;padding:0">
+        <li>Tag that sits under an arrow</li>
+        <button style="position:absolute;left:0;top:0;width:40px;height:30px;opacity:0;background:#fff"><svg width="20" height="20"><path d="M0 0h20v20H0z"/></svg></button>
+      </ul>
+      <p style="position:relative">Text under an outline icon<svg style="position:absolute;left:0;top:0" width="200" height="40"><circle cx="190" cy="30" r="4" fill="none" stroke="#000"/></svg></p>
+      <h1 aria-label="Hello world" style="line-height:.9"><span aria-hidden="true">${[...'Hello world'].map((c) => `<span style="display:inline-block;overflow:hidden"><span>${c === ' ' ? '&nbsp;' : c}</span></span>`).join('')}</span></h1>
+    </main>`);
+  assert.deepEqual(findings, []);
 });
 
 test('text left at opacity 0 in the content is invisible; a closed menu and gradient text are not', { skip }, async () => {
@@ -143,7 +168,13 @@ test('a table three screens wide in its scroll box, with a first column that scr
 
 test('cells that break words in the middle and cells that stand text in a tower', { skip }, async () => {
   const broken = await check(`<main><table style="width:100%;word-break:break-all"><tr>${'<td>Specification</td>'.repeat(8)}</tr></table></main>`, { width: 320 });
-  assert.ok(one(broken, 'table-broken-words').metric >= 1);
+  const f = one(broken, 'table-broken-words');
+  assert.equal(f.metric, 8);
+  assert.equal(f.severity, 'high'); // one word over three lines or more
+  assert.match(f.detail, /"Specification" over \d+ lines/);
+  // A break after a hyphen or a slash is where a line may end: not a broken word.
+  const hyphens = await check(`<main><table><tr><td style="width:90px">vercel-react-best-practices</td><td style="width:90px">read/write/delete</td><td>${LONG}</td></tr></table></main>`);
+  assert.deepEqual(hyphens.filter((x) => x.check === 'table-broken-words'), []);
   const tower = await check(`<main><table><tr><td style="width:40px">Lorem ipsum dolor sit amet</td><td>${LONG}</td></tr></table></main>`);
   assert.equal(one(tower, 'table-narrow-column').metric, 1);
 });

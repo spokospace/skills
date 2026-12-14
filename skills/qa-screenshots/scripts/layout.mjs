@@ -38,6 +38,8 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     return el.tagName.toLowerCase() + id + cls;
   };
   const clean = (text, n = 60) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  // scroll-behavior: smooth on <html> would animate a plain scrollTo, and the hit test would run before it lands.
+  const scrollToY = (y) => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
   const scrolls = (value) => value === 'auto' || value === 'scroll';
   const clips = (value) => value === 'hidden' || value === 'clip';
   const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
@@ -52,9 +54,17 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     return false;
   };
   /**
-   * Visually hidden on purpose: the sr-only pattern (clipped to a pixel or two), an inert subtree, or decoration
-   * (aria-hidden that no ancestor labels; the label then carries the text). Memoised: every text node asks it for
-   * its whole ancestor chain.
+   * aria-hidden text is decoration, unless an ancestor's aria-label repeats it: then it is the visible face of that
+   * label (a heading split into letters for an animation) and is read like any other text.
+   */
+  const decoration = (el) => {
+    if (el.getAttribute('aria-hidden') !== 'true') return false;
+    const own = clean(el.textContent, Infinity).toLowerCase();
+    return !own || !clean(el.parentElement?.closest('[aria-label]')?.getAttribute('aria-label'), Infinity).toLowerCase().includes(own);
+  };
+  /**
+   * Visually hidden on purpose: the sr-only pattern (clipped to a pixel or two), an inert subtree, or decoration.
+   * Memoised: every text node asks it for its whole ancestor chain.
    */
   const hiddenMemo = new Map();
   const hiddenOnPurpose = (el) => {
@@ -63,7 +73,7 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     const s = style(el);
     const r = el.getBoundingClientRect();
     const hidden = el.matches('[inert], noscript, template, svg')
-      || (el.getAttribute('aria-hidden') === 'true' && !el.closest('[aria-label]'))
+      || decoration(el)
       || (s.clip !== 'auto' && s.position === 'absolute')
       || ((r.width <= 2 || r.height <= 2) && (clips(s.overflowX) || clips(s.overflowY)))
       || hiddenOnPurpose(el.parentElement);
@@ -94,8 +104,10 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     range.selectNodeContents(node);
     return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
   };
+  /** Lines: tops more than 4px apart (inline pieces of one line differ by a pixel or two at the baseline). */
+  const linesOf = (tops) => [...tops].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > 4).length;
 
-  window.scrollTo(0, 0);
+  scrollToY(0);
 
   // ── The page scrolls sideways, or html/body hide what sticks out ───────────────────────────────────────────────
   // overflow-x on <html>, or on <body> when <html> leaves it visible, goes to the window: with hidden or clip the page
@@ -175,6 +187,7 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
       continue;
     }
 
+    const px = parseFloat(s.fontSize) * scaleOf(el);
     const left = Math.min(...rects.map((r) => r.left));
     const right = Math.max(...rects.map((r) => r.right));
     const top = Math.min(...rects.map((r) => r.top));
@@ -199,8 +212,10 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
         }
         break;
       }
-      // Vertical: a box of fixed height around text that wrapped at this width. A line clamp is deliberate.
-      if (clips(ps.overflowY) && bottom > pr.bottom + 1) {
+      // Vertical: a box of fixed height around text that wrapped at this width. A line clamp is deliberate. A text
+      // box is the font's full height, taller than a tight line-height, so a third of the font size past the edge is
+      // still a whole line (letters in overflow: hidden spans, for an animation); a cut line goes further.
+      if (clips(ps.overflowY) && bottom > pr.bottom + Math.max(1, px * 0.35)) {
         if (top >= pr.bottom - 1) held = true;
         else {
           cut = describe(p);
@@ -218,7 +233,6 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
       });
     }
 
-    const px = parseFloat(s.fontSize) * scaleOf(el);
     if (px < minFont && !inTable) small.push({ px, block, text });
 
     // Text in a fixed or sticky bar moves with the window, so its page position below is not where it will be.
@@ -227,20 +241,24 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
   if (small.length) {
     small.sort((a, b) => a.px - b.px);
     add({
-      check: 'small-text', key: 'page', severity: 'medium', metric: small.length, worse: 'up',
+      // WCAG sets no minimum size; 12px is a common floor for body copy and labels, and under 10px is hard for anyone.
+      check: 'small-text', key: 'page', severity: small[0].px < 10 ? 'medium' : 'low', metric: small.length, worse: 'up',
       where: [...new Set(small.slice(0, 3).map((x) => describe(x.block)))].join(', '),
       detail: `${small.length} text block(s) under ${minFont}px, the smallest ${round(small[0].px)}px: "${clean(small[0].text, 40)}"`,
     });
   }
 
   // ── Text covered by another element ──────────────────────────────────────────────────────────────────────────────
-  // Hit-tested at the middle of each block's first line, one screen at a time. A fixed or sticky bar over the text
-  // in the middle of the page is the page scrolling under its chrome; at the very top and the very bottom nothing
-  // can scroll it away, so there it counts.
+  // Hit-tested at the middle of each block's first line, one screen at a time. A fixed or sticky bar over the text is
+  // usually the page scrolling under its chrome; it counts only when no scroll position brings the text out from
+  // under it (a fixed header over the top of the hero, a bottom bar over the last line of the footer).
   const paints = (el) => {
     const s = style(el);
-    if (Number(s.opacity) < 0.5 || s.visibility !== 'visible') return false;
-    if (el.matches('img, video, canvas, iframe, svg, picture, object, embed, input, select, textarea')) return true;
+    if (opacityOf(el) < 0.5 || s.visibility !== 'visible') return false;
+    // An inline <svg> takes hits over its whole box, painted or not; its shapes take them only where they paint, and
+    // come before it in the stack when they are there.
+    if (el instanceof SVGSVGElement) return false;
+    if (el instanceof SVGElement || el.matches('img, video, canvas, iframe, picture, object, embed, input, select, textarea')) return true;
     return alpha(s.backgroundColor) > 0.5 || s.backgroundImage !== 'none';
   };
   const maxY = Math.max(0, doc.scrollHeight - vh);
@@ -249,8 +267,7 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
   positions.push(maxY);
   const pending = new Set(targets.slice(0, 3000));
   for (const y of positions) {
-    window.scrollTo(0, y);
-    const edge = y === 0 || y === maxY;
+    scrollToY(y);
     for (const t of pending) {
       const cy = t.y - scrollY;
       if (cy < 1 || cy > vh - 1 || t.x < 1 || t.x > vw - 1) continue;
@@ -265,12 +282,18 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
         pending.delete(t);
         continue;
       }
-      if (fixedOrSticky(cover) && !edge) continue; // try again further down
+      const bar = fixedOrSticky(cover);
+      if (bar) {
+        // Scrolling moves the text, not the bar: it can sit anywhere from t.y - maxY (scrolled to the end) to t.y
+        // (at the top) in the window. Covered for good only if the bar spans all of that.
+        const r = cover.getBoundingClientRect();
+        if (r.top > Math.max(1, t.y - maxY) || r.bottom < Math.min(vh - 1, t.y)) continue; // try again further down
+      }
       pending.delete(t);
-      add({ check: 'text-covered', key: t.text, where: describe(t.block), severity: 'high', detail: `covered by ${describe(cover)}${fixedOrSticky(cover) ? ` (fixed or sticky, at the ${y === 0 ? 'top' : 'bottom'} of the page)` : ''}` });
+      add({ check: 'text-covered', key: t.text, where: describe(t.block), severity: 'high', detail: `covered by ${describe(cover)}${bar ? ' (fixed or sticky; no scroll position shows the text)' : ''}` });
     }
   }
-  window.scrollTo(0, 0);
+  scrollToY(0);
 
   // ── Tables ──────────────────────────────────────────────────────────────────────────────────────────────────────
   const tables = [...document.querySelectorAll('table')].filter((t) => !['presentation', 'none'].includes(t.getAttribute('role')));
@@ -302,37 +325,44 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
       }
     }
 
-    // Cells: words broken in the middle, columns so narrow that text stands in a tower, text too small.
+    // Cells: words broken in the middle, columns so narrow that text stands in a tower, text too small. A word is
+    // what the browser may not break inside: up to and with a hyphen, dash or slash, where a break is normal.
     let broken = 0;
     let narrow = 0;
+    let pieces = 0; // the most lines one word is spread over, and that word
+    let word = '';
+    let tower = '';
     let smallest = Infinity;
-    let example = '';
     for (const cell of table.querySelectorAll('td, th')) {
       if (!cell.checkVisibility({ visibilityProperty: true }) || hiddenOnPurpose(cell)) continue;
       const text = clean(cell.textContent, Infinity);
       if (!text) continue;
       const tops = [];
+      let split = 0;
       const cellWalker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let n = cellWalker.nextNode(); n; n = cellWalker.nextNode()) {
         if (!n.textContent.trim() || hiddenOnPurpose(n.parentElement)) continue;
         for (const r of rectsOf(n)) tops.push(r.top);
         const px = parseFloat(style(n.parentElement).fontSize) * scaleOf(n.parentElement);
         if (px < smallest) smallest = px;
+        for (const m of n.textContent.matchAll(/[^\s\-\u2010-\u2014/]+[\-\u2010-\u2014/]*/g)) {
+          if (m[0].length < 2) continue;
+          range.setStart(n, m.index);
+          range.setEnd(n, m.index + m[0].length);
+          const lines = linesOf([...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.top));
+          if (lines > 1) split += 1;
+          if (lines > pieces) [pieces, word] = [lines, m[0]];
+        }
       }
-      // Lines: tops more than 4px apart (inline pieces of one line differ by a pixel or two at the baseline).
-      tops.sort((a, b) => a - b);
-      const lines = tops.filter((t, i) => i === 0 || t - tops[i - 1] > 4).length;
-      const words = text.split(' ').length;
-      if (lines > words) {
+      if (split) {
         broken += 1;
-        example ||= text;
-      } else if (lines >= 4 && text.length / lines < 10) {
+      } else if (linesOf(tops) >= 4 && text.length / linesOf(tops) < 10) {
         narrow += 1;
-        example ||= text;
+        tower ||= text;
       }
     }
-    if (broken) add({ check: 'table-broken-words', key: name, where, severity: 'medium', metric: broken, worse: 'up', detail: `${broken} cell(s) break words in the middle, e.g. "${clean(example, 40)}"` });
-    if (narrow) add({ check: 'table-narrow-column', key: name, where, severity: 'medium', metric: narrow, worse: 'up', detail: `${narrow} cell(s) stand text in a tower, 4+ lines of under 10 characters, e.g. "${clean(example, 40)}"` });
+    if (broken) add({ check: 'table-broken-words', key: name, where, severity: pieces >= 3 ? 'high' : 'medium', metric: broken, worse: 'up', detail: `${broken} cell(s) break words in the middle, e.g. "${clean(word, 40)}" over ${pieces} lines` });
+    if (narrow) add({ check: 'table-narrow-column', key: name, where, severity: 'medium', metric: narrow, worse: 'up', detail: `${narrow} cell(s) stand text in a tower, 4+ lines of under 10 characters, e.g. "${clean(tower, 40)}"` });
     if (smallest < minFont) add({ check: 'table-small-text', key: name, where, severity: 'medium', metric: round(smallest), worse: 'down', detail: `text down to ${round(smallest)}px (after any scaling of the table)` });
 
     // Card layouts hide the header row on phones; then every cell has to say which column it is, from a ::before

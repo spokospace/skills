@@ -166,7 +166,7 @@ const note = (p, width, finding, status) => {
   if (!layout.has(id)) layout.set(id, { p, status, ...finding, widths: [] });
   layout.get(id).widths.push(width);
 };
-const undecided = { undecided: 0, measured: 0, failed: 0, unmeasured: 0, skipped: 0 };
+const undecided = { undecided: 0, measured: 0, failed: 0, decorative: 0, unmeasured: 0, skipped: 0 };
 if (withChecks) {
   for (const p of new Set([...Object.keys(checksBefore), ...Object.keys(checksAfter)])) {
     for (const width of new Set([...Object.keys(checksBefore[p] ?? {}), ...Object.keys(checksAfter[p] ?? {})])) {
@@ -209,7 +209,7 @@ if (!withChecks) {
   for (const r of layoutRows) lines.push(`| ${r.status} | ${r.severity} | ${cell(r.p)} | ${r.check} | ${cell(r.where)} | ${cell(r.detail)} | ${r.widths.join(', ')} |`);
 }
 if (withChecks && undecided.undecided) {
-  lines.push('', `Text contrast axe left undecided after the change: ${undecided.undecided}; measured from pixels ${undecided.measured} (failed ${undecided.failed}), not measurable ${undecided.unmeasured}, over the limit per page ${undecided.skipped}.`);
+  lines.push('', `Text contrast axe left undecided after the change: ${undecided.undecided}; measured from pixels ${undecided.measured} (failed ${undecided.failed}), decoration (aria-hidden) ${undecided.decorative}, not measurable ${undecided.unmeasured}, over the limit per page ${undecided.skipped}.`);
 }
 const layoutFlagged = layoutRows.filter((r) => r.status === 'new' || r.status === 'worse').length;
 const flagged = rows.filter((r) => r.verdict !== 'ok').length + axeRows.filter((r) => r.worse.length).length + layoutFlagged;

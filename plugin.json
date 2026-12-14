@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "spokospace-skills",
+  "version": "1.3.0",
+  "description": "Portable Agent Skills for the spokospace stack: Filament, Laravel and frontend reviews, planning, QA screenshots, and technical SEO checks.",
+  "author": {
+    "name": "spoko.space",
+    "url": "https://spoko.space"
+  },
+  "homepage": "https://github.com/spokospace/skills",
+  "repository": "https://github.com/spokospace/skills",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "laravel",
+    "filament",
+    "frontend",
+    "code-review",
+    "qa",
+    "seo",
+    "planning"
+  ]
+}

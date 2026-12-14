@@ -6,6 +6,9 @@ Portable Agent Skills for the spokospace stack. One canonical set of instruction
 
 Choose the installation method for your agent. The skill instructions live only in `skills/`; each platform integration points to that same directory.
 
+> [!IMPORTANT]
+> In Claude Code, use either the Claude Code plugin or the Skills CLI (the install scripts below run it too), not both. Otherwise Claude Code loads every skill twice, e.g. as `/qa-screenshots` and as `/spoko:qa-screenshots`. To switch methods, remove the other installation first.
+
 ### Install into all supported agents (recommended)
 
 The [Vercel Skills CLI](https://github.com/vercel-labs/skills) detects supported agents and installs the skills in their native locations:

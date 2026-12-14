@@ -1,6 +1,6 @@
 ---
 name: laravel-review
-description: Specialized multi-agent code review for Laravel + Filament v5 + Livewire 4 + Blade/Alpine + Tailwind v4 stacks (incl. Spatie MediaLibrary observer + queue-job lifecycle). Six parallel specialist agents (migrations, eloquent, filament, security, php-modern, frontend-livewire) with concrete checklists harvested from real Copilot/CodeRabbit reviews on production polo-blue codebases (~182 findings across 100+ PRs). Auto-applies Critical/High fixes, proposes Medium with diffs, lists Low. Use when reviewing Laravel/Filament code before commit/PR, instead of the generic /simplify for richer stack-aware findings.
+description: Reviews Laravel, Filament v5 and Livewire changes using six concrete specialist checklists (migrations, Eloquent, Filament, security, modern PHP, and frontend/Livewire). Use before committing or opening a PR in a Laravel project. Delegates checks in parallel when subagents are available; otherwise runs them sequentially. Applies Critical/High fixes, proposes Medium fixes, and reports Low findings.
 ---
 
 # Laravel/Filament Code Review
@@ -9,17 +9,17 @@ Multi-agent code review tailored to the Laravel + Filament + Livewire stack.
 
 ## When to use
 
-- User invokes `/laravel-review`
-- Project root has `composer.json` with `laravel/framework`
-- More thorough than `/simplify` for this stack — checklists are concrete patterns, not generic principles
+- The user explicitly asks for a Laravel code review, or the host selects this skill for a review task.
+- The project root has `composer.json` with `laravel/framework`.
+- The change is ready for review before commit or PR; these checklists provide stack-specific findings beyond a generic cleanup pass.
 
-If the project is NOT Laravel (no `composer.json` with `laravel/framework`), suggest `/simplify` instead and exit.
+If the project is not Laravel (no `composer.json` with `laravel/framework`), explain that this skill does not apply and stop; use a general-purpose review workflow instead.
 
 ## Phase 0: Detect stack
 
 Read in parallel and build a "stack manifest" string that you pass into every agent prompt below:
 
-- `Bash`: `cat composer.json | head -30` — get `require.php` and direct deps
+- Terminal: `cat composer.json | head -30` — get `require.php` and direct deps
 - `Bash`: `cat composer.lock 2>/dev/null | grep -E '"name"|"version"' | head -200 | grep -B1 -E 'laravel/framework|filament/filament|livewire/livewire|spatie/laravel-permission|spatie/laravel-activitylog|laravel/horizon|laravel/sanctum|laravel/passport|nesbot/carbon'` — versions of key packages
 - `Bash`: `cat package.json 2>/dev/null | head -40` — Tailwind / Alpine / Vite versions
 - `Bash`: `cat artisan 2>/dev/null | head -5` — confirms it's a Laravel root
@@ -38,9 +38,9 @@ Run `git diff --cached` first. If empty, run `git diff HEAD`. If still empty, ex
 
 Capture the FULL diff — every agent gets the complete diff so they have cross-file context.
 
-## Phase 2: Launch 6 specialist agents in parallel
+## Phase 2: Run the 6 specialist reviews
 
-Send a SINGLE message with 6 `Agent` tool calls so they run concurrently.
+When the host supports subagents or delegated tasks, launch the six specialists concurrently. Give each specialist the full diff, the stack manifest, its complete domain checklist, and the output format below. If the host has no subagent capability, perform the same six reviews sequentially yourself. Do not omit a domain just because parallel delegation is unavailable.
 
 Each agent gets:
 1. The full diff
@@ -50,7 +50,7 @@ Each agent gets:
 
 ### Agent prompt template
 
-For all 6 agents, prepend this preamble:
+For each specialist review, use this preamble:
 
 > You are a specialist Laravel/Filament code reviewer. Stack: `<MANIFEST>`. Below is the diff to review:
 >
@@ -70,7 +70,7 @@ For all 6 agents, prepend this preamble:
 
 ### Agent checklists (reference files)
 
-Each agent's domain checklist lives in a reference file next to this skill. For every agent, `Read` its file and paste the FULL contents into that agent's prompt — subagents do not inherit this skill's context:
+Each specialist's domain checklist lives in a reference file next to this skill. Read the complete file and include it in that specialist's instructions; delegated agents may not inherit the parent skill's loaded context:
 
 | # | Agent | Domain | Checklist |
 |---|-------|--------|-----------|
@@ -83,7 +83,7 @@ Each agent's domain checklist lives in a reference file next to this skill. For 
 
 ## Phase 3: Aggregate and fix
 
-After all 6 agents return, collect findings.
+After all six specialist reviews finish, collect and consolidate findings.
 
 **Step 1 — De-duplicate**: if two agents flag the same `file:line` (e.g. eloquent + security both flag a query), keep the more severe finding.
 
@@ -106,13 +106,13 @@ Low:      <count>
   Proposed: <diff>
   Apply? [y/N]
   ```
-  Use `AskUserQuestion` with one batched question listing all Medium findings as multi-select if there are >3.
-- **Low** → list with file:line + pattern label only, no diff. End with: "Run /laravel-review --fix-low to address these."
+  Ask the user to decide on Medium findings in one batched interaction when there are more than three; use the host's supported user-interaction mechanism. Do not apply Medium fixes without approval.
+- **Low** → list with file:line + pattern label only, no diff. End with: "Run this skill again with `--fix-low` to address these."
 
 **Step 4 — Final report**:
 
 ```
-## /laravel-review summary
+## laravel-review summary
 
 Stack: <manifest>
 Diff: N files changed, +X / -Y lines
@@ -129,7 +129,7 @@ Low (skipped, run again with --fix-low):
 
 ## Notes
 
-- Argument `--fix-low`: when invoked as `/laravel-review --fix-low`, run the same phases but auto-apply Low findings too (same policy as Critical/High).
-- Run BEFORE `/simplify` for a Laravel project — `/laravel-review` covers stack-specific patterns; `/simplify` adds generic reuse/quality/efficiency. They compose.
+- Argument `--fix-low`: when invoked with `--fix-low`, run the same phases but auto-apply Low findings too (same policy as Critical/High).
+- Run this before a general-purpose cleanup pass: this skill covers Laravel-specific correctness and security patterns, while generic cleanup focuses on reuse, quality, and efficiency. They complement one another.
 - This skill is informed by ~182 real Copilot/CodeRabbit findings across `polo-blue/panel.polo.blue` (60+ closed PRs reviewed) and `polo-blue/garazyn.polo.blue` (PRs #75, #82, #84, #85, #86, #94 across 10 review rounds + multiple inline-comment regressions). Patterns are concrete, not principles. The skill itself is iterated when Copilot catches something we missed — every miss → new checklist entry with a pinpoint "Real example" reference.
-- If a project-local skill exists (e.g. `.claude/skills/<repo>-review/SKILL.md`), invoke it AFTER this skill for project-specific quirks.
+- If the repository defines an additional project-local skill, invoke it after this review for repository-specific conventions.

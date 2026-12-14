@@ -18,7 +18,7 @@ the source of truth is `scripts/generate-seo-checklist-pdf.mjs` in spokospace/sp
 
 ### 2 · URLs and redirects
 
-- [ ] Every changed/removed URL has a 301 to its closest live equivalent; the map is reviewed, not generated blind.
+- [ ] Every changed URL has a 301 to its closest live equivalent and content removed on purpose returns 410; the map is reviewed, not generated blind.
 - [ ] No redirect chains (A to B to C) or loops, no rule shadowing a page the build emits.
 - [ ] Unknown URLs return a real 404 (not soft-404, not a redirect home); server errors return 5xx, not 200.
 - [ ] One URL form enforced: trailing slash, case and `index.html` variants redirect to the canonical form.
@@ -73,7 +73,7 @@ the source of truth is `scripts/generate-seo-checklist-pdf.mjs` in spokospace/sp
 
 ### 2 · Adresy i przekierowania
 
-- [ ] Każdy zmieniony lub usunięty adres ma 301 na najbliższą działającą stronę, a mapę przekierowań ktoś przegląda, zamiast tylko generować ją skryptem.
+- [ ] Każdy zmieniony adres ma 301 na najbliższą działającą stronę, a treść usunięta celowo zwraca 410. Mapę przekierowań ktoś przegląda, zamiast tylko generować ją skryptem.
 - [ ] Przekierowanie prowadzi od razu do celu, bez łańcuchów (A do B do C) i pętli, a żadna reguła nie przykrywa strony, którą generuje build.
 - [ ] Nieistniejący adres zwraca prawdziwe 404 (nie soft 404 i nie przekierowanie na główną), a błąd serwera 5xx, nie 200.
 - [ ] Każdy adres ma jedną formę: warianty z ukośnikiem na końcu lub bez, z wielkimi literami i z `index.html` przekierowują na kanoniczny.

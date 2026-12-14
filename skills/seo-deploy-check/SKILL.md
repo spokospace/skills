@@ -1,6 +1,6 @@
 ---
 name: seo-deploy-check
-description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring. The checklist is technical checks only, no fluff; content strategy, link building and local SEO are out of scope.
+description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring; for a migration, a second checklist adds the old-URL inventory, before/after measurement, analytics continuity, off-site references and the 30 days after launch. The checklist is technical checks only, no fluff; content strategy, link building and local SEO are out of scope.
 license: MIT
 ---
 
@@ -10,7 +10,9 @@ One procedure for three roles: the **author** proves a release keeps its
 indexing, the **reviewer** checks that proof, and the **agent brief** turns
 the checklist into acceptance criteria. The full checklist lives in
 [`ref/checklist.md`](ref/checklist.md) — 32 points in 7 sections. Read it
-before judging anything; this file is the workflow around it.
+before judging anything; this file is the workflow around it. A migration
+(new platform, domain or URL structure) adds
+[`ref/migration.md`](ref/migration.md) — 29 points in 5 sections.
 
 ## Ground rules
 
@@ -85,6 +87,27 @@ commands run — "tests pass" without scope is not accepted. Merge and
 deploy still need the owner's explicit approval; this skill authorises
 verification, not release.
 
+### 5. Migrations
+
+A new platform, domain or URL structure runs
+[`ref/migration.md`](ref/migration.md) on top of the main checklist, in its
+order:
+
+1. Before launch: the old-URL inventory comes from at least three sources
+   (crawl, sitemap, Search Console pages with impressions in the last 16
+   months) and the "before" measurement is saved (clicks per URL, conversions
+   per channel, CrUX history). Neither can be done after the switch.
+2. The redirect test runs the whole inventory on staging, then the same list
+   on production right after the switch. The launch condition is 100%
+   matching.
+3. Measurement and off-site references (GA4/GTM, Meta Pixel, Search Console
+   verification, Google Ads final URLs, Merchant Center, Meta domain) are
+   checked on launch day. The agent lists what each needs for the owner; it
+   does not change ad, analytics or merchant accounts itself.
+4. For 30 days: the indexing report every few days, 404s with impressions
+   redirected the same day, a URL-by-URL comparison with "before". Redirects
+   stay for at least a year.
+
 ## Reference
 
 - [`ref/checklist.md`](ref/checklist.md) — the 32-point checklist
@@ -92,3 +115,8 @@ verification, not release.
   ([EN](https://spoko.space/downloads/seo-tests-checklist-en.pdf),
   [PL](https://spoko.space/downloads/seo-tests-checklist-pl.pdf)) that
   accompany <https://spoko.space/blog/seo-tests-in-ci/>.
+- [`ref/migration.md`](ref/migration.md) — the 29-point migration checklist
+  (EN + PL), generated from the PDFs
+  ([EN](https://spoko.space/downloads/website-migration-checklist-en.pdf),
+  [PL](https://spoko.space/downloads/website-migration-checklist-pl.pdf)) that
+  accompany <https://spoko.space/blog/website-migration-without-losing-traffic/>.

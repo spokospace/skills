@@ -12,9 +12,9 @@ the source of truth is `scripts/generate-migration-checklist-pdf.mjs` in spokosp
 - [ ] Old URLs collected from at least three sources: a crawl, the sitemap and the Search Console pages with impressions in the last 16 months (plus the CMS API, if there is one).
 - [ ] “Before” measurement saved: clicks and impressions per URL, conversions per channel, Core Web Vitals per key template and the CrUX history.
 - [ ] 1:1 redirect map: every old URL to one new URL with the same content, starting with URLs that carry traffic and links. Removed content returns 410; nothing is sent to the home page.
-- [ ] Titles, descriptions, headings, canonicals, `hreflang` and structured data carried over unchanged; rewrites wait until the move is done.
+- [ ] Titles, descriptions, headings and structured data keep their content; only the URLs in canonicals, `hreflang` and schema change, to the new ones. Rewrites wait until the move is done.
 - [ ] Internal links, canonicals, `hreflang`, URLs in structured data and the new sitemap use the final URLs, not old ones that redirect.
-- [ ] Redirect test written and passing on staging: 200, a 301 to the right target or 410 for every URL on the list. The launch condition is 100%.
+- [ ] Redirect test written and passing on staging: every URL on the list returns what the map says, 200, a 301 to its mapped target or 410. The launch condition is 100%.
 - [ ] Date chosen away from the busiest season and Friday afternoons. The old site keeps running until the production test passes, and the condition for switching back is written down.
 - [ ] Changes split where possible: domain, platform and layout one at a time.
 
@@ -58,9 +58,9 @@ the source of truth is `scripts/generate-migration-checklist-pdf.mjs` in spokosp
 - [ ] Stare adresy zebrane z co najmniej trzech źródeł: crawl, mapa witryny i strony z wyświetleniami w Search Console z ostatnich 16 miesięcy (plus API CMS-a, jeśli je ma).
 - [ ] Pomiar „przed” zapisany: kliknięcia i wyświetlenia dla każdego adresu, konwersje według kanałów, Core Web Vitals dla najważniejszych szablonów i historia CrUX.
 - [ ] Mapa przekierowań 1:1: każdy stary adres prowadzi do jednego nowego z tą samą treścią, zaczynając od adresów z ruchem i linkami. Treść usunięta celowo zwraca 410, nic nie trafia na stronę główną.
-- [ ] Tytuły, opisy, nagłówki, adresy kanoniczne, `hreflang` i dane strukturalne przeniesione bez zmian. Przepisywanie czeka na koniec przenosin.
+- [ ] Tytuły, opisy, nagłówki i dane strukturalne zachowują treść, a w adresach kanonicznych, `hreflang` i schema zmieniają się tylko adresy na nowe. Przepisywanie czeka na koniec przenosin.
 - [ ] Linki wewnętrzne, adresy kanoniczne, `hreflang`, adresy w danych strukturalnych i nowa mapa witryny używają docelowych adresów, a nie starych z przekierowaniem.
-- [ ] Test przekierowań napisany i zielony na stagingu: 200, 301 we właściwe miejsce albo 410 dla każdego adresu z listy. Warunek startu to 100%.
+- [ ] Test przekierowań napisany i zielony na stagingu: każdy adres z listy zwraca to, co mówi mapa, czyli 200, 301 na przypisany cel albo 410. Warunek startu to 100%.
 - [ ] Termin z dala od sezonu i piątkowych popołudni. Stara strona działa, dopóki nowa nie przejdzie testu na produkcji, a warunek powrotu jest spisany.
 - [ ] Zmiany rozłożone, jeśli się da: domena, platforma i wygląd po kolei.
 

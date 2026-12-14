@@ -49,9 +49,10 @@ before judging anything; this file is the workflow around it. A migration
    string prefixes.
 2. Run the checklist sections in order — indexing first, it is the
    blocker. For each point: pass, fail, or named exception. No "probably".
-3. URL changes ship with a reviewed 301 map: every removed/renamed URL to
-   its closest live equivalent, no chains, no rule shadowing an emitted
-   page, internal links updated to final URLs.
+3. URL changes ship with a reviewed redirect map: every renamed or moved
+   URL 301s to its closest live equivalent, content removed on purpose
+   returns 410, no chains, no rule shadowing an emitted page, internal links
+   updated to final URLs.
 4. Where a point can be automated, automate it in the same PR: checks in
    `postbuild`/CI that fail the build, with the exception list and scope
    boundary documented next to the code.

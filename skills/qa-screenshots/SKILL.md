@@ -127,7 +127,9 @@ width) twice, with the text shown and with it made transparent: the pixels that 
 paint, and the text colour is judged against what is behind them in the second capture. Only the letters count, not
 the box around them, which also takes in the neighbours (a bar beside a chart label, a swatch beside its name); text
 over a photo fails when its letters cross a light patch, not because of one stray highlight. Texts whose boxes
-overlap (a link in a paragraph) are hidden in turns. The report counts what axe left undecided, how much of it was
+overlap (a link in a paragraph) are hidden in turns. Fixed bars that float over the page (a header, a dock, a
+consent banner) are hidden while the page's text is captured; text in a fixed element is captured in the window at
+the end of the page, where a footer fixed behind the content shows, with the other bars hidden. The report counts what axe left undecided, how much of it was
 measured, what was left as decoration (`aria-hidden` text that no ancestor's `aria-label` repeats, which WCAG 1.4.3
 exempts) and what could not be measured (text in a frame or a shadow root, gradient text, text covered where it
 stands). A text shadow is hidden with the text, so a halo that lifts the contrast does not count.

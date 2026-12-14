@@ -72,18 +72,27 @@ const launch = async () => {
 // Text axe could not judge (over an image, a gradient, a pseudo-element): captured with its letters shown and hidden;
 // the pixels that differ are the letters, and the text colour is judged against what is behind them (contrast.mjs).
 // Texts whose boxes overlap (a link inside a paragraph) are hidden in turns, so each capture shows the background of
-// one text at a time; the page is captured in slices of CHUNK px, so a long page does not need one huge picture.
+// one text at a time. Text in the page is captured in slices of CHUNK px of a full-page picture, with the fixed bars
+// that float over it hidden. Text in a fixed element (a header, a dock, a footer revealed at the end) is captured in
+// the window at the end of the page, where a full-page picture would put it in the wrong place, with the other bars
+// hidden.
 const CHUNK = 3000;
 const MIN_GLYPH_PIXELS = 12; // fewer differing pixels: the text is covered or blends in, nothing to judge
-const HIDE_TEXT = '[data-qa-hide] { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; } text[data-qa-hide], tspan[data-qa-hide], textPath[data-qa-hide] { fill: transparent !important; stroke: transparent !important; }';
-// In the page: find each text, read its colour and box, and put it in the first group where its box overlaps none.
+const HIDE_TEXT = '[data-qa-hide] { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; } text[data-qa-hide], tspan[data-qa-hide], textPath[data-qa-hide] { fill: transparent !important; stroke: transparent !important; } [data-qa-off], [data-qa-off] * { visibility: hidden !important; }';
+// In the page: resolve each text, read its colour and mark it (data-qa-text). Marks the outermost fixed elements too
+// (data-qa-fixed): bars that float over the page (data-qa-overlay; not a layer behind it, z-index under 0, nor one
+// that fills the window) are hidden while other text is captured.
 function prepareContrast(selectors) {
   const clean = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
-  const groups = [];
-  const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-  const doc = document.documentElement;
-  const range = document.createRange();
-  const items = selectors.map((selector) => {
+  let roots = 0;
+  for (const el of document.body.querySelectorAll('*')) {
+    const s = getComputedStyle(el);
+    if (s.position !== 'fixed' || el.parentElement.closest('[data-qa-fixed]')) continue;
+    const r = el.getBoundingClientRect();
+    el.setAttribute('data-qa-fixed', String(roots++));
+    if ((s.zIndex === 'auto' || Number(s.zIndex) >= 0) && r.width * r.height < 0.9 * innerWidth * innerHeight) el.setAttribute('data-qa-overlay', '');
+  }
+  return selectors.map((selector, i) => {
     let el = null;
     try {
       el = selector ? document.querySelector(selector) : null;
@@ -99,6 +108,26 @@ function prepareContrast(selectors) {
     if ((s.backgroundClip || s.webkitBackgroundClip) === 'text') return { status: 'unmeasured' }; // gradient text has no one colour
     let opacity = 1;
     for (let p = el; p; p = p.parentElement) opacity *= Number(getComputedStyle(p).opacity);
+    el.setAttribute('data-qa-text', String(i));
+    return {
+      status: 'ok', index: i, fixed: el.closest('[data-qa-fixed]')?.getAttribute('data-qa-fixed') ?? null,
+      opacity, fontSize: s.fontSize, fontWeight: s.fontWeight, text: clean(el.textContent).slice(0, 60),
+      color: el instanceof SVGElement ? s.fill : (s.webkitTextFillColor || s.color), // SVG text paints with fill
+    };
+  });
+}
+// In the page: the boxes of the given texts where they are now, in page coordinates (or the window's, `inWindow`),
+// each put in the first group where its box overlaps no other; marks each text with its group (data-qa-contrast).
+function boxContrast({ indices, inWindow }) {
+  const doc = document.documentElement;
+  const [dx, dy] = inWindow ? [0, 0] : [scrollX, scrollY];
+  const [maxX, maxY] = inWindow ? [doc.clientWidth, innerHeight] : [doc.scrollWidth, doc.scrollHeight];
+  const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const range = document.createRange();
+  const groups = [];
+  const boxes = {};
+  for (const i of indices) {
+    const el = document.querySelector(`[data-qa-text="${i}"]`);
     let [l, t, r, b] = [Infinity, Infinity, -Infinity, -Infinity];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -108,26 +137,23 @@ function prepareContrast(selectors) {
         if (q.width && q.height) [l, t, r, b] = [Math.min(l, q.left), Math.min(t, q.top), Math.max(r, q.right), Math.max(b, q.bottom)];
       }
     }
-    const x = Math.max(0, Math.floor(l + scrollX));
-    const y = Math.max(0, Math.floor(t + scrollY));
-    const box = { x, y, width: Math.min(Math.ceil(r + scrollX), doc.scrollWidth) - x, height: Math.min(Math.ceil(b + scrollY), doc.scrollHeight) - y };
-    if (!(box.width > 0 && box.height > 0)) return { status: 'unmeasured' };
-    let group = groups.findIndex((boxes) => !boxes.some((other) => overlap(other, box)));
+    const x = Math.max(0, Math.floor(l + dx));
+    const y = Math.max(0, Math.floor(t + dy));
+    const box = { x, y, width: Math.min(Math.ceil(r + dx), maxX) - x, height: Math.min(Math.ceil(b + dy), maxY) - y };
+    if (!(box.width > 0 && box.height > 0)) continue; // no text on screen
+    let group = groups.findIndex((list) => !list.some((other) => overlap(other, box)));
     if (group === -1) group = groups.push([]) - 1;
     groups[group].push(box);
     el.setAttribute('data-qa-contrast', String(group));
-    return {
-      status: 'ok', group, box, opacity, fontSize: s.fontSize, fontWeight: s.fontWeight, text: clean(el.textContent).slice(0, 60),
-      color: el instanceof SVGElement ? s.fill : (s.webkitTextFillColor || s.color), // SVG text paints with fill
-    };
-  });
-  return { items, height: doc.scrollHeight };
+    boxes[i] = { box, group };
+  }
+  return boxes;
 }
-// In the page: hide the texts of one group (null: none, and with 'done' the marks go too). A text inside another
-// group's text keeps its own letters.
+// In the page: hide the letters of one group (a number), or of none (null). A text inside another group's text keeps
+// its own letters. 'reset' also drops the groups.
 function hideText(group) {
   for (const el of document.querySelectorAll('[data-qa-hide]')) el.removeAttribute('data-qa-hide');
-  if (group === 'done') for (const el of document.querySelectorAll('[data-qa-contrast]')) el.removeAttribute('data-qa-contrast');
+  if (group === 'reset') for (const el of document.querySelectorAll('[data-qa-contrast]')) el.removeAttribute('data-qa-contrast');
   if (typeof group !== 'number') return;
   const mark = (el) => {
     el.setAttribute('data-qa-hide', '');
@@ -135,6 +161,59 @@ function hideText(group) {
   };
   document.querySelectorAll(`[data-qa-contrast="${group}"]`).forEach(mark);
 }
+// In the page: hide the floating bars except the one with id `keep` ('all' shows them again, 'done' clears every mark).
+function setOverlays(keep) {
+  for (const el of document.querySelectorAll('[data-qa-off]')) el.removeAttribute('data-qa-off');
+  if (keep === 'done') {
+    for (const name of ['data-qa-text', 'data-qa-contrast', 'data-qa-hide', 'data-qa-fixed', 'data-qa-overlay']) {
+      for (const el of document.querySelectorAll(`[${name}]`)) el.removeAttribute(name);
+    }
+  }
+  if (keep === 'all' || keep === 'done') return;
+  for (const el of document.querySelectorAll('[data-qa-overlay]')) if (el.getAttribute('data-qa-fixed') !== keep) el.setAttribute('data-qa-off', '');
+}
+// Captures `clip` with every text shown, then with each group hidden in turn, and judges the texts of `items` (each
+// with its box in the same coordinates as `clip`).
+async function judgeSlice(page, clip, fullPage, items, summary, findings) {
+  const capture = async () => PNG.sync.read(await page.screenshot({ clip, fullPage, animations: 'disabled', caret: 'hide' }));
+  let done = 0;
+  try {
+    await page.evaluate(hideText, null);
+    const shown = await capture();
+    for (const group of new Set(items.map((i) => i.group))) {
+      await page.evaluate(hideText, group);
+      const hidden = await capture();
+      for (const item of items.filter((i) => i.group === group)) {
+        done += 1;
+        const fg = parseColor(item.color);
+        const box = { x: item.box.x - clip.x, y: item.box.y - clip.y, width: item.box.width, height: Math.min(item.box.height, clip.height) };
+        const behind = glyphBackground(shown.data, hidden.data, shown.width, box);
+        if (!fg || behind.length / 4 < MIN_GLYPH_PIXELS) {
+          summary.unmeasured += 1;
+          continue;
+        }
+        fg[3] *= item.opacity;
+        const measured = backgroundContrast(fg, behind);
+        const needs = required({ expected: item.data.expectedContrastRatio, fontSize: item.fontSize, fontWeight: item.fontWeight });
+        summary.measured += 1;
+        if (measured.worst >= needs) continue;
+        summary.failed += 1;
+        const worst = Math.round(measured.worst * 100) / 100;
+        findings.push({
+          check: 'contrast', key: item.text, where: item.selector, severity: 'high', metric: worst, worse: 'down',
+          detail: `${worst}:1 against what is behind its letters (median ${Math.round(measured.median * 10) / 10}:1), needs ${needs}:1; axe could not decide (${item.data.messageKey ?? 'no reason given'})`,
+        });
+      }
+    }
+  } catch {
+    summary.unmeasured += items.length - done; // the slice could not be captured
+  }
+}
+const around = (items) => {
+  const x = Math.min(...items.map((i) => i.box.x));
+  const y = Math.min(...items.map((i) => i.box.y));
+  return { x, y, width: Math.max(...items.map((i) => i.box.x + i.box.width)) - x, height: Math.max(...items.map((i) => i.box.y + i.box.height)) - y };
+};
 async function undecidedContrast(page, nodes) {
   const summary = { undecided: nodes.length, measured: 0, failed: 0, decorative: 0, unmeasured: 0, skipped: Math.max(0, nodes.length - CONTRAST_LIMIT) };
   const findings = [];
@@ -142,60 +221,47 @@ async function undecidedContrast(page, nodes) {
   const list = nodes.slice(0, CONTRAST_LIMIT);
   const style = await page.addStyleTag({ content: HIDE_TEXT });
   try {
-    const { items, height } = await page.evaluate(prepareContrast, list.map((node) => (node.target?.length === 1 && typeof node.target[0] === 'string' ? node.target[0] : null)));
+    const prepared = await page.evaluate(prepareContrast, list.map((node) => (node.target?.length === 1 && typeof node.target[0] === 'string' ? node.target[0] : null)));
     const ready = [];
-    items.forEach((item, i) => {
+    prepared.forEach((item, i) => {
       if (item.status === 'decorative') summary.decorative += 1;
       else if (item.status !== 'ok') summary.unmeasured += 1;
       else ready.push({ ...item, selector: list[i].target[0], data: list[i].any?.find((c) => c.id === 'color-contrast')?.data ?? {} });
     });
-    ready.sort((a, b) => a.box.y - b.box.y);
+    // With boxes from the page, or nothing to judge: text with no box on screen counts as not measured.
+    const placed = async (items, inWindow) => {
+      const boxes = await page.evaluate(boxContrast, { indices: items.map((i) => i.index), inWindow });
+      summary.unmeasured += items.filter((i) => !boxes[i.index]).length;
+      return items.filter((i) => boxes[i.index]).map((i) => ({ ...i, ...boxes[i.index] }));
+    };
+    // Text in the page, at the top of the page, the floating bars hidden; in slices down the page.
+    await page.evaluate(setOverlays, null);
+    const inPage = (await placed(ready.filter((i) => i.fixed === null), false)).sort((a, b) => a.box.y - b.box.y);
     const chunks = [];
-    for (const item of ready) {
+    for (const item of inPage) {
       const last = chunks.at(-1);
       if (last && item.box.y + Math.min(item.box.height, CHUNK) <= last.y + CHUNK) last.items.push(item);
       else chunks.push({ y: item.box.y, items: [item] });
     }
     for (const chunk of chunks) {
-      const x0 = Math.min(...chunk.items.map((i) => i.box.x));
-      const x1 = Math.max(...chunk.items.map((i) => i.box.x + i.box.width));
-      const y1 = Math.min(height, Math.max(...chunk.items.map((i) => Math.min(i.box.y + i.box.height, chunk.y + CHUNK))));
-      const clip = { x: x0, y: chunk.y, width: x1 - x0, height: y1 - chunk.y };
-      const capture = async () => PNG.sync.read(await page.screenshot({ clip, fullPage: true, animations: 'disabled', caret: 'hide' }));
-      try {
-        await page.evaluate(hideText, null);
-        const shown = await capture();
-        for (const group of new Set(chunk.items.map((i) => i.group))) {
-          await page.evaluate(hideText, group);
-          const hidden = await capture();
-          for (const item of chunk.items.filter((i) => i.group === group)) {
-            item.done = true;
-            const fg = parseColor(item.color);
-            const box = { x: item.box.x - x0, y: item.box.y - chunk.y, width: item.box.width, height: Math.min(item.box.height, CHUNK) };
-            const behind = glyphBackground(shown.data, hidden.data, shown.width, box);
-            if (!fg || behind.length / 4 < MIN_GLYPH_PIXELS) {
-              summary.unmeasured += 1;
-              continue;
-            }
-            fg[3] *= item.opacity;
-            const measured = backgroundContrast(fg, behind);
-            const needs = required({ expected: item.data.expectedContrastRatio, fontSize: item.fontSize, fontWeight: item.fontWeight });
-            summary.measured += 1;
-            if (measured.worst >= needs) continue;
-            summary.failed += 1;
-            const worst = Math.round(measured.worst * 100) / 100;
-            findings.push({
-              check: 'contrast', key: item.text, where: item.selector, severity: 'high', metric: worst, worse: 'down',
-              detail: `${worst}:1 against what is behind its letters (median ${Math.round(measured.median * 10) / 10}:1), needs ${needs}:1; axe could not decide (${item.data.messageKey ?? 'no reason given'})`,
-            });
-          }
-        }
-      } catch {
-        summary.unmeasured += chunk.items.length - chunk.items.filter((i) => i.done).length; // the slice could not be captured
+      const clip = around(chunk.items.map((i) => ({ ...i, box: { ...i.box, height: Math.min(i.box.height, CHUNK) } })));
+      await judgeSlice(page, clip, true, chunk.items, summary, findings);
+    }
+    await page.evaluate(hideText, 'reset');
+    // Text in fixed elements, in the window at the end of the page, one fixed element at a time.
+    const fixed = ready.filter((i) => i.fixed !== null);
+    if (fixed.length) {
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      for (const root of new Set(fixed.map((i) => i.fixed))) {
+        await page.evaluate(setOverlays, root);
+        const items = await placed(fixed.filter((i) => i.fixed === root), true);
+        if (items.length) await judgeSlice(page, around(items), false, items, summary, findings);
+        await page.evaluate(hideText, 'reset');
       }
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     }
   } finally {
-    await page.evaluate(hideText, 'done');
+    await page.evaluate(setOverlays, 'done');
     await style.evaluate((el) => el.remove());
   }
   return { summary, findings };

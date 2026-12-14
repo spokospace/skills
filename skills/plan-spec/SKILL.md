@@ -6,7 +6,7 @@ license: MIT
 
 # Plan a feature: research, then a spec
 
-`/plan-spec [--auto] <issue number | issue URL | brief in words>`
+`plan-spec [--auto] <issue number | issue URL | brief in words>`
 
 The result is two files and a result block. No code changes.
 

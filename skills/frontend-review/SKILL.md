@@ -76,7 +76,7 @@ Each specialist's domain checklist lives in a reference file next to this skill.
 
 - **CI infrastructure findings hiding in plain sight**: `pnpm.onlyBuiltDependencies` + lockfile mismatch can `ERR_PNPM_IGNORED_BUILDS` even when allowlist looks correct (the lockfile's `settings` block must agree). Pin pnpm version if `pnpm@latest` regresses.
 - **PR scope leakage**: "desktop unchanged" / "no behavior change" claims in the PR description must match the diff. If they don't, fix the diff or the description.
-- **Imports + first usage in one Edit**: when adding a new symbol, the import and the first reference must be in the same Edit call. ESLint/Pint/Ruff/goimports-style auto-strippers run on save and delete imports without references. (This is a global rule that applies to ALL edits, not just reviews.)
+- **Imports + first usage in one Edit**: when adding a new symbol, the import and the first reference must be in the same file-edit operation. ESLint/Pint/Ruff/goimports-style auto-strippers run on save and delete imports without references. (This is a global rule that applies to ALL edits, not just reviews.)
 
 ## What this skill is NOT for
 

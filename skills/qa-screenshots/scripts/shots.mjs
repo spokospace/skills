@@ -191,13 +191,18 @@ function hideText(group) {
     }
   };
   document.querySelectorAll(`[data-qa-contrast="${group}"]`).forEach((el) => walk(el, colorOf(el)));
+  // Pinned values are inherited by the kept text's own descendants: the fill colour stays currentcolor where it was
+  // the text colour (a link inside keeps its own colour), and fill and stroke are pinned on SVG text only.
   const pins = keep.map((el) => {
     const s = getComputedStyle(el);
-    return [el, { color: s.color, '-webkit-text-fill-color': s.webkitTextFillColor, 'text-shadow': s.textShadow, fill: s.fill, stroke: s.stroke }];
+    const values = { color: s.color, '-webkit-text-fill-color': s.webkitTextFillColor === s.color ? 'currentcolor' : s.webkitTextFillColor };
+    if (s.textShadow !== 'none') values['text-shadow'] = s.textShadow;
+    if (el instanceof SVGElement) Object.assign(values, { fill: s.fill, stroke: s.stroke });
+    return [el, values];
   });
   for (const [el, values] of pins) {
     el.setAttribute('data-qa-kept', el.hasAttribute('style') ? `s:${el.getAttribute('style')}` : 'none');
-    for (const [name, value] of Object.entries(values)) if (value) el.style.setProperty(name, value, 'important');
+    for (const [name, value] of Object.entries(values)) el.style.setProperty(name, value, 'important');
   }
   for (const el of hide) el.setAttribute('data-qa-hide', '');
 }

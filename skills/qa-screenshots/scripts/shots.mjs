@@ -268,6 +268,11 @@ async function undecidedContrast(page, nodes) {
       await page.evaluate(hideText, 'reset');
     }
     if (fixed.length) await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  } catch (error) {
+    // A page that breaks the measurement (it navigates, a script throws) costs its contrast figures, not the run.
+    const counted = summary.measured + summary.decorative + summary.unmeasured;
+    summary.unmeasured += Math.max(0, list.length - counted);
+    console.warn(`contrast from pixels stopped on ${page.url()}: ${error.message.split('\n')[0]}`);
   } finally {
     await page.evaluate(setOverlays, 'done');
     await style.evaluate((el) => el.remove());

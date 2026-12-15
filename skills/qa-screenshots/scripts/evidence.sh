@@ -27,7 +27,9 @@ for slug in $(ls "$before"-*-1440.png 2>/dev/null | sed "s/^$before-//; s/-1440\
   echo "\`$slug\`"
   echo "| | $before | $after |"
   echo "|---|---|---|"
-  for width in 375 768 1440; do
+  # Every width taken on both sides, narrowest first (320, 375, 768, 1440 by default; older evidence has no 320).
+  for width in $(ls "$before-$slug"-*.png | sed -n "s/^$before-$slug-\([0-9]*\)\.png$/\1/p" | sort -n); do
+    [ -f "$after-$slug-$width.png" ] || continue
     suffix=""
     [ -f "$before-$slug-$width-focus.png" ] && [ -f "$after-$slug-$width-focus.png" ] && suffix="-focus"
     echo "| $width px | ![]($base/$before-$slug-$width$suffix.png?raw=true) | ![]($base/$after-$slug-$width$suffix.png?raw=true) |"

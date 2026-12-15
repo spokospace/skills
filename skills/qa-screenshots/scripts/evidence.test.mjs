@@ -43,3 +43,28 @@ test('links in the output directory are not published, regular files are', { ski
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('the PR section has a row for every width taken on both sides, narrowest first', { skip: process.platform === 'win32' && 'needs a stand-in git' }, () => {
+  const root = mkdtempSync(join(tmpdir(), 'evidence-'));
+  try {
+    const out = join(root, 'out');
+    mkdirSync(out);
+    mkdirSync(join(root, 'bin'));
+    writeFileSync(join(root, 'bin/git'), GIT);
+    chmodSync(join(root, 'bin/git'), 0o755);
+    // 320 on both sides, 375 only before (an older run), FOCUS crops at 1440 only.
+    for (const file of ['before-home-320.png', 'after-home-320.png', 'before-home-375.png', 'before-home-1440.png', 'after-home-1440.png',
+      'before-home-1440-focus.png', 'after-home-1440-focus.png', 'before-home-1440-fold.png']) writeFileSync(join(out, file), 'x');
+    const run = spawnSync('sh', [script, 'owner/repo', '7', out], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: join(root, 'bin') + delimiter + process.env.PATH, QA_EVIDENCE_DRY: '1', FAKE_GIT_ADDED: join(root, 'added.txt') },
+    });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const rows = run.stdout.split('\n').filter((line) => / px \|/.test(line));
+    assert.deepEqual(rows.map((row) => row.split(' px')[0].replace('| ', '')), ['320', '1440']);
+    assert.match(rows[1], /before-home-1440-focus\.png/);
+    assert.match(rows[0], /before-home-320\.png/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

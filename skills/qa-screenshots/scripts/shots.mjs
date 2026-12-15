@@ -21,8 +21,8 @@ import { QaError, movedAway, readStorageState } from './storage-state.mjs';
 import { layoutChecks } from './layout.mjs';
 import { backgroundContrast, glyphBackground, parseColor, required } from './contrast.mjs';
 
-// 320 px is the width WCAG 1.4.10 (Reflow) names and where tables and long words break first; 1440 stays, the axe
-// file and the PR's evidence section are taken there.
+// 320 px is the width WCAG 1.4.10 (Reflow) names and where tables and long words break first; 1440 stays: the axe
+// file is taken there, and evidence.sh finds the pages by it.
 const WIDTHS = (process.env.QA_WIDTHS || '320,375,768,1440').split(',').map((w) => Number(w.trim()));
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const LEGACY_TAGS = new Set(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']); // what <tag>-axe.json has always held

@@ -27,7 +27,8 @@ parts that change by themselves: animated canvas, rotating teasers, clocks; pain
 and browsers wait for each other), `QA_DIFF_LIMIT` (percent of pixels outside FOCUS allowed to differ, default 0.1),
 `QA_FOLD` (set to 1: `shots` also writes `<tag>-<slug>-<width>-fold.png`, the first screen alone),
 `QA_STORAGE_STATE` (a signed-in session, see "Pages behind a sign-in"), `QA_WIDTHS` (comma-separated widths,
-default `320,375,768,1440`; 1440 must be one of them, the axe file and the PR's evidence section are taken there).
+default `320,375,768,1440`; 1440 must be one of them: the axe file is taken there, and the PR's evidence section
+finds the pages by it, then shows every width taken on both sides).
 
 ## When a change is "rendered"
 
@@ -73,7 +74,7 @@ instead; say so in the PR.
    in a scratch directory (or open the tag on GitHub).
 2. Read `qa-diff-before-after.md`. Re-run `$QA diff . before after` there if the report is missing or looks edited:
    the screenshots, not the report, are the evidence.
-3. Open the FOCUS pairs at all three widths and the `diff-*.png` of every non-`ok` row. Reject when something outside
+3. Open the FOCUS pairs at every width and the `diff-*.png` of every non-`ok` row. Reject when something outside
    FOCUS changed without a reason in the PR, when axe got worse, when screenshots are missing for a page the diff
    touches, or when the images in the PR do not point at the evidence commit. A `new` or `worse` layout finding of
    severity `high` needs a fix or a reason in the PR; open the screenshot at the width the row names.
@@ -127,12 +128,15 @@ width) twice, with the text shown and with it made transparent: the pixels that 
 paint, and the text colour is judged against what is behind them in the second capture. Only the letters count, not
 the box around them, which also takes in the neighbours (a bar beside a chart label, a swatch beside its name); text
 over a photo fails when its letters cross a light patch, not because of one stray highlight. Texts whose boxes
-overlap (a link in a paragraph) are hidden in turns. Fixed bars that float over the page (a header, a dock, a
-consent banner) are hidden while the page's text is captured; text in a fixed element is captured in the window at
-the end of the page, where a footer fixed behind the content shows, with the other bars hidden. The report counts what axe left undecided, how much of it was
-measured, what was left as decoration (`aria-hidden` text that no ancestor's `aria-label` repeats, which WCAG 1.4.3
-exempts) and what could not be measured (text in a frame or a shadow root, gradient text, text covered where it
-stands). A text shadow is hidden with the text, so a halo that lifts the contrast does not count.
+overlap (a link in a paragraph) are hidden in turns. Fixed and sticky bars that float over the page (a header, a
+dock, a consent banner) are hidden while the page's text is captured; text in such a bar is captured in the window
+where it shows (a fixed one at the end of the page, where a footer fixed behind the content appears; a sticky one
+scrolled into view), with the other bars hidden. Pixels that change between two captures with the text shown (a
+blurred backdrop, an animation) are not counted as letters, and a change over most of a text's box is left
+unmeasured. The report counts what axe left undecided, how much of it was measured, what was left as decoration
+(`aria-hidden` text that no ancestor's `aria-label` repeats, which WCAG 1.4.3 exempts) and what could not be measured
+(text in a frame or a shadow root, gradient text, text covered where it stands). A text shadow is hidden with the
+text, so a halo that lifts the contrast does not count.
 
 A finding that is wrong for your page (a deliberate ellipsis, an overlap that is the design) stays `already there`
 in every later comparison, so it does not block; say in the PR why a `new` one is fine.

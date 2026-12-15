@@ -83,3 +83,29 @@ test('evidence from before the layout checks: compared as before, and the report
   assert.match(report, /Not compared: before-checks\.json missing/);
   assert.match(report, /axe: WCAG 2\.0\/2\.1 A\+AA at 1440 px\./);
 });
+
+test('a key that repeats on a page is paired one to one: a second copy is new, a removed copy is fixed', { skip }, () => {
+  const two = (where, metric) => finding('table-wide', 'Plan', { where, metric, worse: 'up' });
+  const { code, report, output } = diff('repeated', {
+    320: width([two('table.a', 2.5)]),
+    1440: width([two('table.a', 2), two('table.b', 2)]),
+  }, {
+    320: width([two('table.a', 2.5), two('table.b', 3)]),
+    1440: width([two('table.a', 2)]),
+  });
+  assert.equal(code, 1, output);
+  assert.match(row(report, 'new', 'table-wide'), /table\.b .*\| 320 \|$/, report);
+  assert.match(row(report, 'already there', 'table-wide'), /\| 320, 1440 \|$/, report); // each width once
+  assert.match(row(report, 'fixed', 'table-wide'), /table\.b .*\| 1440 \|$/, report);
+  assert.match(report, /Result: 1 finding\(s\)/);
+});
+
+test('old findings are capped in the report, new ones never are', { skip }, () => {
+  const many = (n, prefix) => Array.from({ length: n }, (_, i) => finding('text-cut', `${prefix} ${i}`));
+  const { code, report, output } = diff('capped', { 320: width(many(45, 'Old')), 1440: width([]) }, { 320: width([...many(45, 'Old'), ...many(45, 'New')]), 1440: width([]) });
+  assert.equal(code, 1, output);
+  const lines = report.split('\n');
+  assert.equal(lines.filter((l) => l.startsWith('| new |')).length, 45);
+  assert.equal(lines.filter((l) => l.startsWith('| already there |')).length, 40);
+  assert.match(report, /And 5 more "already there" row\(s\)/);
+});

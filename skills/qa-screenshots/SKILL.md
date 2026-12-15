@@ -97,24 +97,26 @@ instead; say so in the PR.
 A finding is `new` when the run before the change has none with the same check and key (the text, or the table's
 caption or first headers, never CSS classes, which the change under test may rename), `worse` when its measure moved
 the wrong way by more than 10%, `already there` when both runs have it (listed, does not count) and `fixed` when only
-the run before has it. Severity: `high` = content cannot be read or reached, `medium` = it can, with effort, `low` =
+the run before has it. A key that repeats on a page (two tables with the same headers) is paired one to one, the same
+place first, so a second copy is `new`. Every `new` and `worse` row is in the report; `already there` and `fixed` stop
+at 40 rows each, the rest is in the checks files. Severity: `high` = content cannot be read or reached, `medium` = it can, with effort, `low` =
 worth a look.
 
 | check | what it finds | severity |
 |---|---|---|
 | `page-scroll` | the page scrolls sideways; names the outermost elements that stick out | high |
 | `cut-off` | `overflow-x: hidden` on html/body hides the scroll, and a control, link or meaningful image is cut in half (decoration and panels wholly off canvas are left alone) | high |
-| `text-cut` | text partly cut by a box (`overflow: hidden`, a fixed height after wrapping) or by the window; with an ellipsis or a line clamp it is deliberate and `low` (`medium` in a table). Letters in `overflow: hidden` spans with a tight line height (an animated heading) are not cut: up to a third of the font size past the box is the font's own height | high |
+| `text-cut` | text partly cut by a box (`overflow: hidden`, a fixed height after wrapping, also inside a box that scrolls sideways) or by the window; with an ellipsis or a line clamp it is deliberate and `low` (`medium` in a table). Letters in `overflow: hidden` spans with a tight line height (an animated heading) are not cut: up to a third of the font size past the box is the font's own height | high |
 | `text-covered` | an opaque element over the middle of a text's first line (an inline SVG counts where its shapes paint, not over its whole box; anything faded under 50% does not count); a fixed or sticky bar counts only when no scroll position brings the text out from under it: a fixed header over the top of the hero, a bottom bar over the end of a page that leaves no room for it | high |
 | `text-invisible` | text in the content left at opacity under 0.1 or with a transparent fill (a fade-in that never ran); menus, dialogs, tooltips and gradient text are left alone | high |
-| `small-text` | text under 12 px after `transform: scale` and `zoom`; one finding per page with the count; `medium` when some of it is under 10 px | low |
+| `small-text` | text under 12 px after `transform: scale` and `zoom`, a small span inside a normal paragraph too; one finding per page with the count; `medium` when some of it is under 10 px | low |
 | `table-overflow` | a table wider than its room with nothing to scroll it | high |
 | `table-wide` | a table more than twice the width of its scroll box (over three times: `high`) | medium |
 | `table-first-column` | a table over 1.5 times its scroll box, three or more columns, the first column not sticky: the reader loses the row | low |
 | `table-broken-words` | cells where a word is spread over two or more lines (`word-break`, `overflow-wrap` in a column too narrow for it); a break after a hyphen, dash or slash is where a line may end and does not count; a word over three lines or more is `high` | medium |
 | `table-narrow-column` | cells with four or more lines of under 10 characters each | medium |
 | `table-small-text` | text in a table under 12 px, after scaling | medium |
-| `table-headers-hidden` | the header row is hidden at this width (a card layout) and the cells carry no column label (`::before` from `data-label`, or the header text in the cell) | high |
+| `table-headers-hidden` | the header row is hidden at this width (a card layout) and the cells carry no column label (a displayed `::before` from `data-label`, or the header text in the cell) | high |
 | `contrast` | text axe left undecided (over an image, a gradient, a pseudo-element) whose colour fails 4.5:1 (3:1 for large text) against the worst 5% of the pixels behind its letters | high |
 
 Why tables get checks of their own: WCAG 1.4.10 (Reflow) exempts two-dimensional content such as data tables from
@@ -127,7 +129,8 @@ Contrast: axe decides text contrast where it can compute the background; where i
 width) twice, with the text shown and with it made transparent: the pixels that differ are the ones its letters
 paint, and the text colour is judged against what is behind them in the second capture. Only the letters count, not
 the box around them, which also takes in the neighbours (a bar beside a chart label, a swatch beside its name); text
-over a photo fails when its letters cross a light patch, not because of one stray highlight. Texts whose boxes
+over a photo fails when its letters cross a light patch, not because of one stray highlight. Only the letters in the
+text's own colour are hidden: a highlight or a badge of another colour inside it keeps its letters. Texts whose boxes
 overlap (a link in a paragraph) are hidden in turns. Fixed and sticky bars that float over the page (a header, a
 dock, a consent banner) are hidden while the page's text is captured; text in such a bar is captured in the window
 where it shows (a fixed one at the end of the page, where a footer fixed behind the content appears; a sticky one
@@ -135,7 +138,8 @@ scrolled into view), with the other bars hidden. Pixels that change between two 
 blurred backdrop, an animation) are not counted as letters, and a change over most of a text's box is left
 unmeasured. The report counts what axe left undecided, how much of it was measured, what was left as decoration
 (`aria-hidden` text that no ancestor's `aria-label` repeats, which WCAG 1.4.3 exempts) and what could not be measured
-(text in a frame or a shadow root, gradient text, text covered where it stands). A text shadow is hidden with the
+(text in a frame or a shadow root, gradient text, text covered where it stands, text under an `opacity` that also
+fades a background painted inside it, which blends letters and background in one layer). A text shadow is hidden with the
 text, so a halo that lifts the contrast does not count.
 
 A finding that is wrong for your page (a deliberate ellipsis, an overlap that is the design) stays `already there`

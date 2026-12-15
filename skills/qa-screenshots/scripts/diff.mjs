@@ -22,6 +22,7 @@ if (!dir) {
   process.exit(2);
 }
 const LIMIT = Number(process.env.QA_DIFF_LIMIT ?? 0.1); // % of compared pixels outside FOCUS that may differ
+const QUIET_ROWS = 40; // "already there" and "fixed" layout rows shown per status
 const readJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 const readPng = (f) => PNG.sync.read(fs.readFileSync(f));
 const meta = { [before]: readJson(path.join(dir, `${before}-meta.json`)), [after]: readJson(path.join(dir, `${after}-meta.json`)) };
@@ -157,15 +158,41 @@ if (withChecks) {
 }
 
 // Layout findings are paired by check + key (the text or the table's name, which survive a change of CSS classes),
-// page and width; rows that differ only by width are folded into one.
+// page and width; rows that differ only by width are folded into one. A key can repeat (two tables with the same
+// header, a repeated label), so the pairing is one to one: the same place first, then in order of the metric.
 const isWorse = (prev, now) => typeof prev.metric === 'number' && typeof now.metric === 'number'
   && ((now.worse === 'up' && now.metric > prev.metric * 1.1) || (now.worse === 'down' && now.metric < prev.metric * 0.9));
+const idOf = (f) => `${f.check}\u0000${f.key}`;
+const byMetric = (a, b) => (a.metric ?? Infinity) - (b.metric ?? Infinity);
+function pairFindings(was, now) {
+  const groups = new Map();
+  const group = (f) => groups.get(idOf(f)) ?? groups.set(idOf(f), { was: [], now: [] }).get(idOf(f));
+  for (const f of was) group(f).was.push(f);
+  for (const f of now) group(f).now.push(f);
+  const pairs = [];
+  for (const g of groups.values()) {
+    const left = [...g.was];
+    const rest = [];
+    for (const f of g.now) {
+      const i = left.findIndex((o) => o.where === f.where);
+      if (i < 0) rest.push(f);
+      else pairs.push([left.splice(i, 1)[0], f]);
+    }
+    left.sort(byMetric);
+    rest.sort(byMetric);
+    rest.forEach((f, i) => pairs.push([left[i] ?? null, f]));
+    for (const old of left.slice(rest.length)) pairs.push([old, null]);
+  }
+  return pairs;
+}
 const layout = new Map();
 const note = (p, width, finding, status) => {
   const id = [p, finding.check, finding.key, status].join('\u0000');
   if (!layout.has(id)) layout.set(id, { p, status, ...finding, widths: [] });
-  layout.get(id).widths.push(width);
+  const row = layout.get(id);
+  if (!row.widths.includes(width)) row.widths.push(width);
 };
+const dropped = {};
 const undecided = { undecided: 0, measured: 0, failed: 0, decorative: 0, unmeasured: 0, skipped: 0 };
 if (withChecks) {
   for (const p of new Set([...Object.keys(checksBefore), ...Object.keys(checksAfter)])) {
@@ -173,15 +200,13 @@ if (withChecks) {
       const was = checksBefore[p]?.[width];
       const now = checksAfter[p]?.[width];
       if (!was || !now) continue; // a width or a page only one run has: the screenshot rows already say so
-      const prev = new Map(was.findings.map((f) => [`${f.check}|${f.key}`, f]));
-      const kept = new Set();
-      for (const f of now.findings) {
-        const old = prev.get(`${f.check}|${f.key}`);
-        if (old) kept.add(`${f.check}|${f.key}`);
-        if (old && isWorse(old, f)) note(p, width, { ...f, detail: `${f.detail} (before: ${old.metric})` }, 'worse');
-        else note(p, width, f, old ? 'already there' : 'new');
+      for (const [old, f] of pairFindings(was.findings, now.findings)) {
+        if (!f) note(p, width, old, 'fixed');
+        else if (!old) note(p, width, f, 'new');
+        else if (isWorse(old, f)) note(p, width, { ...f, detail: `${f.detail} (before: ${old.metric})` }, 'worse');
+        else note(p, width, f, 'already there');
       }
-      for (const [id, f] of prev) if (!kept.has(id)) note(p, width, f, 'fixed');
+      for (const [check, n] of Object.entries(now.dropped ?? {})) dropped[check] = (dropped[check] ?? 0) + n;
       for (const k of Object.keys(undecided)) undecided[k] += now.contrast?.[k] ?? 0;
     }
   }
@@ -206,7 +231,18 @@ if (!withChecks) {
 } else {
   lines.push('New and worse findings count; ones already there before the change are listed and do not.', '',
     '| status | severity | page | check | where | detail | widths |', '|---|---|---|---|---|---|---|');
-  for (const r of layoutRows) lines.push(`| ${r.status} | ${r.severity} | ${cell(r.p)} | ${r.check} | ${cell(r.where)} | ${cell(r.detail)} | ${r.widths.join(', ')} |`);
+  // Every new and worse row is shown; the ones that do not count are capped per status so a page full of old
+  // findings does not bury them.
+  const shown = { 'already there': 0, fixed: 0 };
+  const hidden = { 'already there': 0, fixed: 0 };
+  for (const r of layoutRows) {
+    if (r.status in shown && shown[r.status]++ >= QUIET_ROWS) { hidden[r.status]++; continue; }
+    lines.push(`| ${r.status} | ${r.severity} | ${cell(r.p)} | ${r.check} | ${cell(r.where)} | ${cell(r.detail)} | ${r.widths.join(', ')} |`);
+  }
+  for (const [status, n] of Object.entries(hidden)) if (n) lines.push('', `And ${n} more "${status}" row(s), in ${before}-checks.json and ${after}-checks.json.`);
+}
+if (Object.keys(dropped).length) {
+  lines.push('', `Not compared, over the limit per check and page: ${Object.entries(dropped).map(([check, n]) => `${check} ${n}`).join(', ')}.`);
 }
 if (withChecks && undecided.undecided) {
   lines.push('', `Text contrast axe left undecided after the change: ${undecided.undecided}; measured from pixels ${undecided.measured} (failed ${undecided.failed}), decoration (aria-hidden) ${undecided.decorative}, not measurable ${undecided.unmeasured}, over the limit per page ${undecided.skipped}.`);

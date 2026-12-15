@@ -189,3 +189,24 @@ test('a header row hidden on phones needs a label in every cell', { skip }, asyn
   const inCell = await check(table('<td><b>Model</b> X1</td><td><b>Price</b> 99</td><td><b>Stock</b> 4</td>'));
   assert.deepEqual(inCell, []);
 });
+
+test('a small span inside a paragraph of normal text counts, and so does a line cut in a box that scrolls sideways', { skip }, async () => {
+  const small = one(await check(`<main><p>${LONG} <span style="font-size:9px">Terms apply</span></p></main>`), 'small-text');
+  assert.match(small.detail, /9px: "Lorem ipsum/);
+  const cut = one(await check(`<main><div style="overflow-x:auto;overflow-y:hidden;height:22px;width:200px"><p style="margin:0">${LONG}</p></div></main>`), 'text-cut');
+  assert.match(cut.detail, /at the bottom/);
+});
+
+test('body overflow reaches the window only while html leaves overflow visible', { skip }, async () => {
+  // With overflow on html, body's own overflow-x: hidden clips body, not the window: a body wider than the window
+  // still scrolls the page.
+  const f = one(await check('<main><p>text</p></main>', { css: 'html{overflow-y:scroll} body{overflow-x:hidden;min-width:600px}' }), 'page-scroll');
+  assert.match(f.detail, /in a 375px window/);
+});
+
+test('a ::before label that is not displayed is no label', { skip }, async () => {
+  const table = `<main><table><thead style="display:none"><tr><th>Model</th><th>Price</th><th>Stock</th></tr></thead>
+    <tbody><tr><td data-label="Model">X1</td><td data-label="Price">99</td><td data-label="Stock">4</td></tr></tbody></table></main>`;
+  const findings = await check(table, { css: 'td::before{content:attr(data-label) ": ";display:none}' });
+  assert.equal(one(findings, 'table-headers-hidden').severity, 'high');
+});

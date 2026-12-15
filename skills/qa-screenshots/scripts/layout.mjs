@@ -16,7 +16,7 @@
 // WCAG 1.4.10 (Reflow) exempts two-dimensional content such as data tables from "no horizontal scrolling", so a
 // table in a scroll box passes axe and every reflow check however unreadable it is on a phone. The table checks
 // here are readability heuristics beyond WCAG; their limits are starting values, to be tuned on real pages.
-export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
+export function layoutChecks({ minFont = 12, perCheck = 1000 } = {}) {
   const doc = document.documentElement;
   const vw = doc.clientWidth; // the layout width, without a classic scrollbar
   const vh = window.innerHeight;
@@ -110,9 +110,10 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
   scrollToY(0);
 
   // ── The page scrolls sideways, or html/body hide what sticks out ───────────────────────────────────────────────
-  // overflow-x on <html>, or on <body> when <html> leaves it visible, goes to the window: with hidden or clip the page
-  // cannot be scrolled sideways, although scrollWidth still reports the content's full width.
-  const masked = clips(style(doc).overflowX) || clips(style(document.body).overflowX);
+  // overflow-x on <html>, or on <body> when <html> leaves overflow visible on both axes, goes to the window: with
+  // hidden or clip the page cannot be scrolled sideways, although scrollWidth still reports the content's full width.
+  const rootVisible = style(doc).overflowX === 'visible' && style(doc).overflowY === 'visible';
+  const masked = clips(style(doc).overflowX) || (rootVisible && clips(style(document.body).overflowX));
   const cutOff = []; // controls reported as cut off; their own text is not reported again as cut text
   const clippedMemo = new Map(); // an ancestor below <body> cuts it sideways
   const clippedByBox = (el) => {
@@ -154,8 +155,12 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
   }
 
   // ── Text: cut off, invisible, too small; collect the rest for the covered-text pass ──────────────────────────────
+  // Every text node is checked (a small or a cut span inside a normal paragraph counts); a block (a paragraph, a
+  // cell, a link) gets one finding of each kind and one hit-test target.
   const BLOCK = 'h1, h2, h3, h4, h5, h6, p, li, a, button, label, td, th, dt, dd, figcaption, caption, summary, blockquote';
   const seen = new Set();
+  const once = { invisible: new Set(), cut: new Set(), small: new Set(), target: new Set() };
+  const first = (kind, block) => !once[kind].has(block) && once[kind].add(block);
   const targets = [];
   const small = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -163,14 +168,13 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     if (!node.textContent.trim()) continue;
     const el = node.parentElement;
     if (!el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION'].includes(el.tagName)) continue;
-    const block = el.closest(BLOCK) ?? el;
-    if (seen.has(block)) continue;
     if (!el.checkVisibility({ visibilityProperty: true }) || hiddenOnPurpose(el)) continue;
     const rects = rectsOf(node);
     if (!rects.length) continue;
+    const block = el.closest(BLOCK) ?? el;
     seen.add(block);
     const s = style(el);
-    const text = clean(block.getAttribute('aria-label') || block.textContent);
+    const text = () => clean(block.getAttribute('aria-label') || block.textContent);
     const inTable = Boolean(el.closest('td, th, caption'));
 
     // Text that takes space but does not show: a fade that never ran, or a fill colour of nothing. Closed menus,
@@ -181,8 +185,8 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     if (invisible) {
       const content = el.closest('main, [role="main"], article') ?? (document.querySelector('main, [role="main"]') ? null : document.body);
       const chrome = el.closest('nav, header, footer, dialog, [popover], [role="menu"], [role="menubar"], [role="tooltip"], [role="dialog"], [role="listbox"]');
-      if (content && !chrome && s.pointerEvents !== 'none') {
-        add({ check: 'text-invisible', key: text, where: describe(block), severity: 'high', detail: opacityOf(el) < 0.1 ? `opacity ${round(opacityOf(el), 2)}` : 'transparent text colour' });
+      if (content && !chrome && s.pointerEvents !== 'none' && first('invisible', block)) {
+        add({ check: 'text-invisible', key: text(), where: describe(block), severity: 'high', detail: opacityOf(el) < 0.1 ? `opacity ${round(opacityOf(el), 2)}` : 'transparent text colour' });
       }
       continue;
     }
@@ -193,25 +197,15 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
     const top = Math.min(...rects.map((r) => r.top));
     const bottom = Math.max(...rects.map((r) => r.bottom));
     // Cut means partly out of view. Text wholly outside its clipping box is hidden on purpose: an inactive carousel
-    // slide, a collapsed accordion, a panel parked off canvas.
+    // slide, a collapsed accordion, a panel parked off canvas. A box that scrolls sideways keeps the text reachable
+    // sideways, but a box above it can still cut its lower lines.
     let cut = null;
     let how = '';
-    let held = false; // in a scroll box, or wholly hidden by a clipping box: not lost text
+    let held = false; // wholly hidden by a clipping box: not lost text
+    let sideways = false; // in a box that scrolls sideways
     for (let p = el; p && !isRoot(p); p = p.parentElement) {
       const ps = style(p);
-      if (scrolls(ps.overflowX)) {
-        held = true;
-        break;
-      }
       const pr = p.getBoundingClientRect();
-      if (clips(ps.overflowX) && (right > pr.right + 1 || left < pr.left - 1)) {
-        if (left >= pr.right - 1 || right <= pr.left + 1) held = true;
-        else {
-          cut = describe(p);
-          how = ps.textOverflow === 'ellipsis' ? ' with an ellipsis' : '';
-        }
-        break;
-      }
       // Vertical: a box of fixed height around text that wrapped at this width. A line clamp is deliberate. A text
       // box is the font's full height, taller than a tight line-height, so a third of the font size past the edge is
       // still a whole line (letters in overflow: hidden spans, for an animation); a cut line goes further.
@@ -223,20 +217,33 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
         }
         break;
       }
+      if (sideways) continue;
+      if (scrolls(ps.overflowX)) {
+        sideways = true;
+        continue;
+      }
+      if (clips(ps.overflowX) && (right > pr.right + 1 || left < pr.left - 1)) {
+        if (left >= pr.right - 1 || right <= pr.left + 1) held = true;
+        else {
+          cut = describe(p);
+          how = ps.textOverflow === 'ellipsis' ? ' with an ellipsis' : '';
+        }
+        break;
+      }
     }
-    if (!held && !cut && ((right > vw + 1 && left < vw - 1) || (left < -1 && right > 1))) cut = 'the window';
-    if (!held && cut && !cutOff.some((c) => c.contains(el))) {
+    if (!held && !cut && !sideways && ((right > vw + 1 && left < vw - 1) || (left < -1 && right > 1))) cut = 'the window';
+    if (!held && cut && !cutOff.some((c) => c.contains(el)) && first('cut', block)) {
       const deliberate = how === ' with an ellipsis' || how === ' by a line clamp';
       add({
-        check: 'text-cut', key: text, where: describe(block), detail: `cut by ${cut}${how}`,
+        check: 'text-cut', key: text(), where: describe(block), detail: `cut by ${cut}${how}`,
         severity: deliberate ? (inTable ? 'medium' : 'low') : 'high',
       });
     }
 
-    if (px < minFont && !inTable) small.push({ px, block, text });
+    if (px < minFont && !inTable && first('small', block)) small.push({ px, block, text: text() });
 
     // Text in a fixed or sticky bar moves with the window, so its page position below is not where it will be.
-    if (!fixedOrSticky(el)) targets.push({ el, block, text, x: (rects[0].left + rects[0].right) / 2, y: (rects[0].top + rects[0].bottom) / 2 + scrollY });
+    if (!fixedOrSticky(el) && first('target', block)) targets.push({ el, block, text: text(), x: (rects[0].left + rects[0].right) / 2, y: (rects[0].top + rects[0].bottom) / 2 + scrollY });
   }
   if (small.length) {
     small.sort((a, b) => a.px - b.px);
@@ -375,8 +382,8 @@ export function layoutChecks({ minFont = 12, perCheck = 10 } = {}) {
         const titles = [...(head.rows[head.rows.length - 1]?.cells ?? [])].map((c) => clean(c.textContent, 40).toLowerCase());
         const cells = [...table.querySelectorAll('tbody td')].filter((c) => c.checkVisibility());
         const labelled = cells.length && cells.every((c) => {
-          const content = getComputedStyle(c, '::before').content;
-          if (content && !['none', 'normal', '""', "''"].includes(content)) return true;
+          const before = getComputedStyle(c, '::before');
+          if (before.display !== 'none' && before.content && !['none', 'normal', '""', "''"].includes(before.content)) return true;
           const title = titles[c.cellIndex];
           return Boolean(title) && c.innerText.toLowerCase().includes(title);
         });

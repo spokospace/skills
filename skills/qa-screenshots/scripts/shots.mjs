@@ -110,8 +110,16 @@ function prepareContrast(selectors) {
     }
     const s = getComputedStyle(el);
     if ((s.backgroundClip || s.webkitBackgroundClip) === 'text') return { status: 'unmeasured' }; // gradient text has no one colour
+    // Opacity on the text or an ancestor fades its letters; it fades a background painted inside that ancestor too,
+    // and then the letters and what is behind them are blended in one layer that the pixels cannot take apart.
     let opacity = 1;
-    for (let p = el; p; p = p.parentElement) opacity *= Number(getComputedStyle(p).opacity);
+    let painted = false;
+    for (let p = el; p; p = p.parentElement) {
+      const ps = getComputedStyle(p);
+      painted ||= ps.backgroundImage !== 'none' || !/^rgba\([^)]*,\s*0\)$|^transparent$/.test(ps.backgroundColor);
+      if (Number(ps.opacity) < 1 && painted) return { status: 'unmeasured' };
+      opacity *= Number(ps.opacity);
+    }
     el.setAttribute('data-qa-text', String(i));
     return {
       status: 'ok', index: i, fixed: el.closest('[data-qa-fixed]')?.getAttribute('data-qa-fixed') ?? null,
@@ -153,17 +161,45 @@ function boxContrast({ indices, inWindow }) {
   }
   return boxes;
 }
-// In the page: hide the letters of one group (a number), or of none (null). A text inside another group's text keeps
-// its own letters. 'reset' also drops the groups.
+// In the page: hide the letters of one group (a number), or of none (null): each text with the descendants that
+// share its colour. A descendant of another colour (a highlight, a badge) or of another group keeps its letters: its
+// colour and shadow, which it may inherit from the hidden text, are pinned in its inline style while the group is
+// hidden (the style it had is kept in data-qa-kept). 'reset' also drops the groups.
 function hideText(group) {
   for (const el of document.querySelectorAll('[data-qa-hide]')) el.removeAttribute('data-qa-hide');
+  for (const el of document.querySelectorAll('[data-qa-kept]')) {
+    const kept = el.getAttribute('data-qa-kept');
+    if (kept === 'none') el.removeAttribute('style');
+    else el.setAttribute('style', kept.slice(2));
+    el.removeAttribute('data-qa-kept');
+  }
   if (group === 'reset') for (const el of document.querySelectorAll('[data-qa-contrast]')) el.removeAttribute('data-qa-contrast');
   if (typeof group !== 'number') return;
-  const mark = (el) => {
-    el.setAttribute('data-qa-hide', '');
-    for (const child of el.children) if (!child.hasAttribute('data-qa-contrast')) mark(child);
+  const hide = [];
+  const keep = [];
+  const colorOf = (el) => {
+    const s = getComputedStyle(el);
+    return el instanceof SVGElement ? s.fill : (s.webkitTextFillColor || s.color);
   };
-  document.querySelectorAll(`[data-qa-contrast="${group}"]`).forEach(mark);
+  const walk = (el, color) => {
+    hide.push(el);
+    for (const child of el.children) {
+      const own = child.getAttribute('data-qa-contrast');
+      if (own === String(group)) continue; // a text of this group itself, walked from its own colour
+      if (own === null && colorOf(child) === color) walk(child, color);
+      else keep.push(child);
+    }
+  };
+  document.querySelectorAll(`[data-qa-contrast="${group}"]`).forEach((el) => walk(el, colorOf(el)));
+  const pins = keep.map((el) => {
+    const s = getComputedStyle(el);
+    return [el, { color: s.color, '-webkit-text-fill-color': s.webkitTextFillColor, 'text-shadow': s.textShadow, fill: s.fill, stroke: s.stroke }];
+  });
+  for (const [el, values] of pins) {
+    el.setAttribute('data-qa-kept', el.hasAttribute('style') ? `s:${el.getAttribute('style')}` : 'none');
+    for (const [name, value] of Object.entries(values)) if (value) el.style.setProperty(name, value, 'important');
+  }
+  for (const el of hide) el.setAttribute('data-qa-hide', '');
 }
 // In the page: hide the floating bars except the one with id `keep` ('all' shows them again, 'done' clears every mark).
 function setOverlays(keep) {
@@ -224,7 +260,14 @@ async function undecidedContrast(page, nodes) {
   const findings = [];
   if (!nodes.length) return { summary, findings };
   const list = nodes.slice(0, CONTRAST_LIMIT);
-  const style = await page.addStyleTag({ content: HIDE_TEXT });
+  let style;
+  try {
+    style = await page.addStyleTag({ content: HIDE_TEXT }); // a Content-Security-Policy can refuse it
+  } catch (error) {
+    summary.unmeasured += list.length;
+    console.warn(`contrast from pixels not measured on ${page.url()}: ${error.message.split('\n')[0]}`);
+    return { summary, findings };
+  }
   try {
     const prepared = await page.evaluate(prepareContrast, list.map((node) => (node.target?.length === 1 && typeof node.target[0] === 'string' ? node.target[0] : null)));
     const ready = [];
@@ -274,8 +317,10 @@ async function undecidedContrast(page, nodes) {
     summary.unmeasured += Math.max(0, list.length - counted);
     console.warn(`contrast from pixels stopped on ${page.url()}: ${error.message.split('\n')[0]}`);
   } finally {
-    await page.evaluate(setOverlays, 'done');
-    await style.evaluate((el) => el.remove());
+    // Best effort: a page that navigated away has nothing left to clean.
+    await page.evaluate(hideText, 'reset').catch(() => {});
+    await page.evaluate(setOverlays, 'done').catch(() => {});
+    await style.evaluate((el) => el.remove()).catch(() => {});
   }
   return { summary, findings };
 }

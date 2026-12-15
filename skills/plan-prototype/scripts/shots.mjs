@@ -46,7 +46,8 @@ const urlOf = (page, state) => `${pathToFileURL(join(dir, `${page}.html`))}?stat
  */
 function take(temp) {
   const urls = pages.flatMap((page) => page.states.map((state) => urlOf(page.name, state)));
-  const run = spawnSync('sh', [qa, 'shots', temp, TAG, ...urls], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, QA_FOLD: '1' } });
+  // The mockups keep the three widths their README and index show, whatever qa-screenshots takes by default.
+  const run = spawnSync('sh', [qa, 'shots', temp, TAG, ...urls], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, QA_FOLD: '1', QA_WIDTHS: '375,768,1440' } });
   if (run.status !== 0) throw new Error(`"qa.sh shots" ended with ${run.status ?? run.error?.message}`);
   const taken = JSON.parse(read(join(temp, `${TAG}-meta.json`))).pages;
   const axe = JSON.parse(read(join(temp, `${TAG}-axe.json`)));

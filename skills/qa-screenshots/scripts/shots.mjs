@@ -72,25 +72,29 @@ const launch = async () => {
 // Text axe could not judge (over an image, a gradient, a pseudo-element): captured with its letters shown and hidden;
 // the pixels that differ are the letters, and the text colour is judged against what is behind them (contrast.mjs).
 // Texts whose boxes overlap (a link inside a paragraph) are hidden in turns, so each capture shows the background of
-// one text at a time. Text in the page is captured in slices of CHUNK px of a full-page picture, with the fixed bars
-// that float over it hidden. Text in a fixed element (a header, a dock, a footer revealed at the end) is captured in
-// the window at the end of the page, where a full-page picture would put it in the wrong place, with the other bars
-// hidden.
+// one text at a time. Text in the page is captured in slices of CHUNK px of a full-page picture, with the fixed and
+// sticky bars that float over it hidden. Text in such a bar (a header, a dock, a footer revealed at the end) is
+// captured in the window where the bar shows, with the other bars hidden: a full-page picture puts a fixed element
+// where it sits at the top of the page, and a sticky one where it is stuck at that moment.
 const CHUNK = 3000;
 const MIN_GLYPH_PIXELS = 12; // fewer differing pixels: the text is covered or blends in, nothing to judge
+const MAX_GLYPH_SHARE = 0.6; // letters cover a fraction of their box; more than this changed, and it was not them
 const HIDE_TEXT = '[data-qa-hide] { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; } text[data-qa-hide], tspan[data-qa-hide], textPath[data-qa-hide] { fill: transparent !important; stroke: transparent !important; } [data-qa-off], [data-qa-off] * { visibility: hidden !important; }';
-// In the page: resolve each text, read its colour and mark it (data-qa-text). Marks the outermost fixed elements too
-// (data-qa-fixed): bars that float over the page (data-qa-overlay; not a layer behind it, z-index under 0, nor one
-// that fills the window) are hidden while other text is captured.
+// In the page: resolve each text, read its colour and mark it (data-qa-text). Marks the outermost fixed and sticky
+// elements too (data-qa-fixed, data-qa-sticky): the ones that float over the page (data-qa-overlay; not a layer
+// behind it, z-index under 0, nor one that fills the window with a background of its own) are hidden while other
+// text is captured.
 function prepareContrast(selectors) {
   const clean = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
   let roots = 0;
   for (const el of document.body.querySelectorAll('*')) {
     const s = getComputedStyle(el);
-    if (s.position !== 'fixed' || el.parentElement.closest('[data-qa-fixed]')) continue;
+    if (!['fixed', 'sticky'].includes(s.position) || el.parentElement.closest('[data-qa-fixed]')) continue;
     const r = el.getBoundingClientRect();
     el.setAttribute('data-qa-fixed', String(roots++));
-    if ((s.zIndex === 'auto' || Number(s.zIndex) >= 0) && r.width * r.height < 0.9 * innerWidth * innerHeight) el.setAttribute('data-qa-overlay', '');
+    if (s.position === 'sticky') el.setAttribute('data-qa-sticky', '');
+    const backdrop = r.width * r.height >= 0.9 * innerWidth * innerHeight && (s.backgroundImage !== 'none' || !/^rgba\([^)]*,\s*0\)$|^transparent$/.test(s.backgroundColor));
+    if ((s.zIndex === 'auto' || Number(s.zIndex) >= 0) && !backdrop) el.setAttribute('data-qa-overlay', '');
   }
   return selectors.map((selector, i) => {
     let el = null;
@@ -165,21 +169,22 @@ function hideText(group) {
 function setOverlays(keep) {
   for (const el of document.querySelectorAll('[data-qa-off]')) el.removeAttribute('data-qa-off');
   if (keep === 'done') {
-    for (const name of ['data-qa-text', 'data-qa-contrast', 'data-qa-hide', 'data-qa-fixed', 'data-qa-overlay']) {
+    for (const name of ['data-qa-text', 'data-qa-contrast', 'data-qa-hide', 'data-qa-fixed', 'data-qa-sticky', 'data-qa-overlay']) {
       for (const el of document.querySelectorAll(`[${name}]`)) el.removeAttribute(name);
     }
   }
   if (keep === 'all' || keep === 'done') return;
   for (const el of document.querySelectorAll('[data-qa-overlay]')) if (el.getAttribute('data-qa-fixed') !== keep) el.setAttribute('data-qa-off', '');
 }
-// Captures `clip` with every text shown, then with each group hidden in turn, and judges the texts of `items` (each
-// with its box in the same coordinates as `clip`).
+// Captures `clip` with every text shown (twice: pixels that change on their own do not count), then with each group
+// hidden in turn, and judges the texts of `items` (each with its box in the same coordinates as `clip`).
 async function judgeSlice(page, clip, fullPage, items, summary, findings) {
   const capture = async () => PNG.sync.read(await page.screenshot({ clip, fullPage, animations: 'disabled', caret: 'hide' }));
   let done = 0;
   try {
     await page.evaluate(hideText, null);
     const shown = await capture();
+    const again = await capture();
     for (const group of new Set(items.map((i) => i.group))) {
       await page.evaluate(hideText, group);
       const hidden = await capture();
@@ -187,13 +192,13 @@ async function judgeSlice(page, clip, fullPage, items, summary, findings) {
         done += 1;
         const fg = parseColor(item.color);
         const box = { x: item.box.x - clip.x, y: item.box.y - clip.y, width: item.box.width, height: Math.min(item.box.height, clip.height) };
-        const behind = glyphBackground(shown.data, hidden.data, shown.width, box);
-        if (!fg || behind.length / 4 < MIN_GLYPH_PIXELS) {
+        const behind = glyphBackground(shown.data, hidden.data, shown.width, box, again.data);
+        if (!fg || behind.pixels.length / 4 < MIN_GLYPH_PIXELS || behind.share > MAX_GLYPH_SHARE) {
           summary.unmeasured += 1;
           continue;
         }
         fg[3] *= item.opacity;
-        const measured = backgroundContrast(fg, behind);
+        const measured = backgroundContrast(fg, behind.pixels);
         const needs = required({ expected: item.data.expectedContrastRatio, fontSize: item.fontSize, fontWeight: item.fontWeight });
         summary.measured += 1;
         if (measured.worst >= needs) continue;
@@ -248,18 +253,21 @@ async function undecidedContrast(page, nodes) {
       await judgeSlice(page, clip, true, chunk.items, summary, findings);
     }
     await page.evaluate(hideText, 'reset');
-    // Text in fixed elements, in the window at the end of the page, one fixed element at a time.
+    // Text in fixed and sticky elements, in the window, one element at a time: a fixed one at the end of the page
+    // (where a footer fixed behind the content shows), a sticky one scrolled into view from the top of the page.
     const fixed = ready.filter((i) => i.fixed !== null);
-    if (fixed.length) {
-      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-      for (const root of new Set(fixed.map((i) => i.fixed))) {
-        await page.evaluate(setOverlays, root);
-        const items = await placed(fixed.filter((i) => i.fixed === root), true);
-        if (items.length) await judgeSlice(page, around(items), false, items, summary, findings);
-        await page.evaluate(hideText, 'reset');
-      }
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    for (const root of new Set(fixed.map((i) => i.fixed))) {
+      await page.evaluate((id) => {
+        const el = document.querySelector(`[data-qa-fixed="${id}"]`);
+        window.scrollTo({ top: el.hasAttribute('data-qa-sticky') ? 0 : document.documentElement.scrollHeight, behavior: 'instant' });
+        if (el.hasAttribute('data-qa-sticky')) el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }, root);
+      await page.evaluate(setOverlays, root);
+      const items = await placed(fixed.filter((i) => i.fixed === root), true);
+      if (items.length) await judgeSlice(page, around(items), false, items, summary, findings);
+      await page.evaluate(hideText, 'reset');
     }
+    if (fixed.length) await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   } finally {
     await page.evaluate(setOverlays, 'done');
     await style.evaluate((el) => el.remove());

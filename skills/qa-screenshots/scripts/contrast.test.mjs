@@ -62,9 +62,14 @@ test('only the pixels the letters paint count: a light neighbour inside the text
   shown.set(white, 5 * 4);
   shown.set(white, 6 * 4);
   const behind = glyphBackground(shown, hidden, 4, { x: 0, y: 0, width: 4, height: 2 });
-  assert.deepEqual([...behind], [10, 10, 10, 255, 20, 20, 20, 255]);
-  assert.ok(backgroundContrast([255, 255, 255, 1], behind).worst > 15);
+  assert.deepEqual([...behind.pixels], [10, 10, 10, 255, 20, 20, 20, 255]);
+  assert.equal(behind.share, 2 / 8);
+  assert.ok(backgroundContrast([255, 255, 255, 1], behind.pixels).worst > 15);
   // Pixels outside the box, or a box partly off the capture: only what is inside both counts.
-  assert.equal(glyphBackground(shown, hidden, 4, { x: 0, y: 0, width: 1, height: 2 }).length, 0);
-  assert.equal(glyphBackground(shown, hidden, 4, { x: 2, y: 1, width: 5, height: 5 }).length, 4);
+  assert.equal(glyphBackground(shown, hidden, 4, { x: 0, y: 0, width: 1, height: 2 }).pixels.length, 0);
+  assert.equal(glyphBackground(shown, hidden, 4, { x: 2, y: 1, width: 5, height: 5 }).pixels.length, 4);
+  // A pixel that also differs between two captures with the text shown changed on its own: not a letter.
+  const again = shown.slice();
+  again.set([200, 200, 200, 255], 6 * 4);
+  assert.deepEqual([...glyphBackground(shown, hidden, 4, { x: 0, y: 0, width: 4, height: 2 }, again).pixels], [10, 10, 10, 255]);
 });

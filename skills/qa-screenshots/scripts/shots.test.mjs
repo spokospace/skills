@@ -57,13 +57,16 @@ after(async () => {
 // A page with a table three screens wide on a phone, and white text over two gradients (axe leaves text over a
 // gradient undecided): one too light behind the text, one dark enough. Below them a footer fixed behind the page and
 // revealed at its end, with grey text too faint for its dark gradient: at the top of the page it is hidden behind
-// the content, so only a capture at the end of the page can judge it.
+// the content, so only a capture at the end of the page can judge it. And a dock stuck to the bottom of the window,
+// a tall chip with a blurred backdrop over the banners at the top of the page: hidden while they are judged, and its
+// own text judged where it shows.
 const cells = (tag) => `<tr>${[1, 2, 3, 4, 5, 6].map((n) => `<${tag}>Column ${n}</${tag}>`).join('')}</tr>`;
 const LAYOUT_PAGE = `<!doctype html><html lang="en"><title>Layout</title><body style="margin:0;font:16px sans-serif"><main style="position:relative;background:#fff;margin-bottom:80px;padding-bottom:1200px">
   <h1>Layout</h1>
   <div style="overflow-x:auto" tabindex="0" role="region" aria-label="Sizes"><table style="min-width:1200px"><thead>${cells('th')}</thead><tbody>${cells('td')}</tbody></table></div>
   <p style="color:#fff;background:linear-gradient(90deg,#ddd,#eee);padding:8px">Light banner text</p>
   <p style="color:#fff;background:linear-gradient(90deg,#123,#234);padding:8px">Dark banner text</p>
+  <div style="position:sticky;bottom:0;height:0;z-index:5"><div style="position:absolute;bottom:0;left:0;right:0;height:760px;backdrop-filter:blur(8px);background:rgba(0,0,0,.8)"><p style="color:#fff;margin:16px">Dock text</p></div></div>
 </main><footer style="position:fixed;left:0;right:0;bottom:0;height:80px;z-index:-1;background:linear-gradient(90deg,#123,#234)"><p style="color:#777;margin:20px">Footer note</p></footer></body></html>`;
 
 const session = (value) => JSON.stringify({

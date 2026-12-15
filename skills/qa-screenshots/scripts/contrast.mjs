@@ -75,17 +75,22 @@ export function backgroundContrast(fg, rgba, share = WORST_SHARE) {
  * What is behind the letters of one text: `shown` and `hidden` are RGBA buffers of the same capture, `width` pixels
  * wide, with the text painted and with it made transparent; `box` ({ x, y, width, height }, whole pixels) is the
  * text's box in that capture. Every pixel of the box that differs between the two is one the letters paint (their
- * anti-aliased edges included), and its colour in `hidden` is the background there. Returns those colours as an RGBA
- * buffer, for backgroundContrast.
+ * anti-aliased edges included), and its colour in `hidden` is the background there. `again`, a second capture with
+ * the text shown, rules out pixels that change on their own (a blur, an animation). Returns those colours as an RGBA
+ * buffer, for backgroundContrast, and the share of the box they cover: letters never fill most of their box, so a
+ * high share means something other than the letters changed.
  */
-export function glyphBackground(shown, hidden, width, box) {
+export function glyphBackground(shown, hidden, width, box, again = shown) {
   const height = Math.floor(shown.length / 4 / width);
   const out = [];
+  let area = 0;
+  const same = (a, b, i) => a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2];
   for (let y = Math.max(0, box.y); y < Math.min(height, box.y + box.height); y++) {
     for (let x = Math.max(0, box.x); x < Math.min(width, box.x + box.width); x++) {
       const i = (y * width + x) * 4;
-      if (shown[i] !== hidden[i] || shown[i + 1] !== hidden[i + 1] || shown[i + 2] !== hidden[i + 2]) out.push(hidden[i], hidden[i + 1], hidden[i + 2], 255);
+      area += 1;
+      if (!same(shown, hidden, i) && same(shown, again, i)) out.push(hidden[i], hidden[i + 1], hidden[i + 2], 255);
     }
   }
-  return Uint8Array.from(out);
+  return { pixels: Uint8Array.from(out), share: area ? out.length / 4 / area : 0 };
 }

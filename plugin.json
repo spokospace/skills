@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spokospace-skills",
   "version": "1.4.0",
-  "description": "Portable Agent Skills for the spokospace stack: Filament, Laravel and frontend reviews, planning, QA screenshots, and technical SEO checks.",
+  "description": "Portable Agent Skills for the spokospace stack: Filament, Laravel and frontend reviews, planning, QA screenshots, technical SEO checks, and Search Console regex filters.",
   "author": {
     "name": "spoko.space",
     "url": "https://spoko.space"

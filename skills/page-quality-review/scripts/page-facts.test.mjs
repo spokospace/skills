@@ -133,6 +133,29 @@ test('a redesign that adds <main> compares the same content; two old pages may s
   assert.match(result.stdout, /2 page\(s\) compared/);
 });
 
+test('a lost image is reported when images have only srcset or share a placeholder', { skip }, async () => {
+  const withImages = (...tags) => page().replace('</main>', `${tags.join('')}</main>`);
+  const lazy = '<img src="data:image/gif;base64,R0lGOD" data-src="/x.webp">';
+  pages = { '/srcset': withImages('<img srcset="/a.webp 1x">', '<img srcset="/b.webp 1x">'), '/lazy': withImages(lazy, lazy) };
+  const file = await snapshot('images.json', ['/srcset', '/lazy']);
+  pages = { '/srcset': withImages('<img srcset="/a.webp 1x">'), '/lazy': withImages(lazy) };
+  const { stdout } = await run('compare', file);
+  assert.match(stdout, /\/srcset\tmedia\timages: 2 -> 1/);
+  assert.match(stdout, /\/lazy\tmedia\timages: 2 -> 1/);
+});
+
+test('a wrong map row stops the comparison; a URL list may have other columns', { skip }, async () => {
+  pages = { '/a': page(), '/b': page() };
+  const file = await snapshot('rows.json', ['/a', '/b']);
+  for (const row of [`${origin}/a,500,`, `${origin}/a,30l,${origin}/b`, `${origin}/a,,`, `${origin}/a,301,`]) {
+    const { status, stderr } = await run('compare', file, '--map', write('wrong.csv', `old,status,target\n${row}\n`));
+    assert.equal(status, 2, row);
+    assert.match(stderr, /wrong\.csv, line 2/);
+  }
+  const clicks = write('clicks.csv', `url,clicks\n${origin}/a,512\n`);
+  assert.equal((await run('snapshot', clicks, '--out', join(root, 'clicks.json'))).status, 0);
+});
+
 test('a real update may move the date', { skip }, async () => {
   pages = { '/a': page() };
   const file = await snapshot('update.json', ['/a']);
@@ -184,6 +207,11 @@ test('trust links, consent banners, asides and one related article are told apar
 
 test('wrong calls and empty inventories exit with 2', { skip }, async () => {
   assert.equal((await run()).status, 2);
+  for (const timeout of ['1000.5', 'Infinity', '2147483648', '999']) {
+    const { status, stderr } = await run('show', '--timeout', timeout, join(root, 'none.html'));
+    assert.equal(status, 2);
+    assert.match(stderr, /--timeout must be/);
+  }
   assert.equal((await run('snapshot', write('bad.txt', 'example.com/first/\nhttps://example.com/'), '--out', join(root, 'x.json'))).status, 2);
   assert.equal((await run('snapshot', write('empty.txt', ''), '--out', join(root, 'x.json'))).status, 2);
   assert.equal((await run('compare', write('none.json', '{"pages":{}}'))).status, 2);

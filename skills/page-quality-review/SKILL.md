@@ -62,7 +62,8 @@ must say about itself (§4.5.1 p36).
 
 ### 2. Evidence
 
-- Run `node scripts/page-facts.mjs show <url> [...]` (see [Script](#script)):
+- Run `node "<this skill>/scripts/page-facts.mjs" show <url> [...]` from the
+  project root (see [Script](#script)):
   title, headings, main text size, authors, dates, trust links, media, JSON-LD
   types.
 - Open the page in a browser at a phone and a desktop width, without an ad
@@ -155,8 +156,10 @@ How to read the output:
 - `trustLinks` come from patterns in link addresses and texts (English and
   Polish). Open the pages: a "missing" one may exist, and a "present" one may be
   something else or hold two words.
-- `authorVisible: false` means the name is only in the markup. That matters on
-  an article, not on a home or product page.
+- `authorVisible: false` with a name in `authors` means the name is only in the
+  markup. With `authors: []` the script found no marked author: look for a byline
+  on the page before you call it missing. Both matter on an article, not on a
+  home or product page.
 - `words` near zero on a page with a full menu: an empty page, or one built by
   JavaScript.
 - `compare` reports a text loss above a fifth. A lost warning or note is

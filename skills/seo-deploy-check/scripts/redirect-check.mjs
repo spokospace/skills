@@ -21,7 +21,7 @@
 // Exit 0 = every row matches, 1 = mismatches (one line each), 2 = wrong call or an empty map:
 // a check that examined nothing is broken, not green.
 
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const REDIRECT = new Set([301, 302, 303, 307, 308]);
@@ -53,7 +53,8 @@ function parseArgs(argv) {
     }
   }
   if (!(options.concurrency >= 1 && options.concurrency <= 32)) usage('--concurrency must be 1–32');
-  if (!(options.timeout >= 1000)) usage('--timeout must be at least 1000 ms');
+  // A timer holds 31 bits: a longer one would fire at once.
+  if (!(Number.isInteger(options.timeout) && options.timeout >= 1000 && options.timeout < 2 ** 31)) usage('--timeout must be a whole number of ms, 1000 or more');
   return options;
 }
 
@@ -143,7 +144,7 @@ export async function checkMap(rows, options) {
   return mismatches.sort((a, b) => a.line - b.line).map((m) => m.text);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const options = parseArgs(process.argv.slice(2));
   let text;
   try {

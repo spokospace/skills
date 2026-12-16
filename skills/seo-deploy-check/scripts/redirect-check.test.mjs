@@ -124,3 +124,11 @@ test('bad rows stop the run before any request', async () => {
   assert.match(stderr, /line 3: status 500 is not one of/);
   assert.match(stderr, /line 4: status "ok" is not a number/);
 });
+
+test('a timeout that a timer cannot hold is a wrong call', async () => {
+  for (const timeout of ['1000.5', 'Infinity', '2147483648']) {
+    const { code, stderr } = await run(`${origin}/,200,`, '--timeout', timeout);
+    assert.equal(code, 2);
+    assert.match(stderr, /--timeout must be/);
+  }
+});

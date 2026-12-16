@@ -5,10 +5,13 @@ tends to break. Addresses, redirects, canonicals and tracking belong to `seo-dep
 run both. A redirect test passes when the URL lands somewhere. This one asks whether the person still gets what they
 came for.
 
+Run the commands below from the root of the project that has `parse5`; `<this skill>` is the folder this skill is
+installed in.
+
 ## 1 · Before the switch
 
-- [ ] Snapshot: `node scripts/page-facts.mjs snapshot map.csv --out before.json`, on the same URL list as the redirect
-      map. Afterwards the old pages are gone, and only an archive or a backup can replace it.
+- [ ] Snapshot: `node "<this skill>/scripts/page-facts.mjs" snapshot map.csv --out before.json`, on the same URL list
+      as the redirect map. Afterwards the old pages are gone, and only an archive or a backup can replace it.
 - [ ] Screenshots of every page type, phone and desktop.
 - [ ] Search Console query and page pairs for the URLs with the most impressions.
 - [ ] A list of what works on the old site: forms, search, filters, calculators, cart, downloads, login.
@@ -17,8 +20,8 @@ came for.
 
 ## 2 · On staging, again on production
 
-`node scripts/page-facts.mjs compare before.json --map map.csv --base <staging origin>`, later without `--base`. What
-each rule means:
+`node "<this skill>/scripts/page-facts.mjs" compare before.json --map map.csv --base <staging origin>`, later without
+`--base`. What each rule means:
 
 | Rule | Look for | Criterion |
 |---|---|---|

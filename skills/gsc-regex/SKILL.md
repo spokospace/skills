@@ -58,21 +58,22 @@ Avoid an open `\S*` after a short stem: it starts matching words of other langua
 ## Script
 
 `scripts/gsc-regex.mjs` needs Node 20 or newer and has no dependencies. It sends nothing over the network.
+Run it from your own folder, so that file paths are yours; `<this skill>` is the folder this skill is installed in.
 
 ```bash
 # list the ready patterns, or print one
-node scripts/gsc-regex.mjs list
-node scripts/gsc-regex.mjs show questions-en
+node "<this skill>/scripts/gsc-regex.mjs" list
+node "<this skill>/scripts/gsc-regex.mjs" show questions-en
 
 # lint: RE2 limits, ASCII-only classes, lost or doubled backslashes, placeholders, loose short words,
 # spaces around |, unescaped dots in numbers, a bare path after ^
-node scripts/gsc-regex.mjs check '^(\w+\s){4,}\w+$'
+node "<this skill>/scripts/gsc-regex.mjs" check '^(\w+\s){4,}\w+$'
 
 # test on an export (Queries.csv from the report, or a text file with one query per line)
-node scripts/gsc-regex.mjs test '^\S+(\s\S+){4,}$' --queries Queries.csv --compare '^(\w+\s){4,}\w+$'
+node "<this skill>/scripts/gsc-regex.mjs" test '^\S+(\s\S+){4,}$' --queries Queries.csv --compare '^(\w+\s){4,}\w+$'
 
 # link that opens the report with the filter already on
-node scripts/gsc-regex.mjs url '^\S+(\s\S+){4,}$' --property sc-domain:example.com
+node "<this skill>/scripts/gsc-regex.mjs" url '^\S+(\s\S+){4,}$' --property sc-domain:example.com
 ```
 
 Every command takes `--preset <name>` instead of a pattern, or `--file <path>` when shell quoting gets in the way.

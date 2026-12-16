@@ -26,7 +26,7 @@
 // Exit 0 = done, nothing lost; 1 = findings (one line each: URL, rule, value); 2 = wrong call,
 // nothing checked or, in show and snapshot, a page that could not be read.
 
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -35,6 +35,7 @@ import { pathToFileURL } from 'node:url';
 const KEPT_TEXT = 0.8; // below this share of the old words, the main text counts as lost
 const SAME_TEXT = 0.98; // above this share in both directions, the text counts as unchanged
 const KEPT_IMAGES = 0.75; // blocks of related items rotate, so a few images fewer are no finding
+const MAP_STATUS = [200, 301, 302, 307, 308, 404, 410]; // the ones redirect-check.mjs accepts
 const BLOCK = /^(address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|ol|option|p|pre|section|table|td|th|tr|ul)$/;
 const CONTENT_TYPE = /Article|Posting|Recipe|Review|HowTo|VideoObject|Report/;
 // Matched against the last path segment and the link text: lower case, no diacritics, single spaces.
@@ -73,7 +74,8 @@ function parseArgs(argv) {
     options.base = new URL(options.base).origin;
   }
   if (!(options.concurrency >= 1 && options.concurrency <= 32)) usage('--concurrency must be 1–32');
-  if (!(options.timeout >= 1000)) usage('--timeout must be at least 1000 ms');
+  // A timer holds 31 bits: a longer one would fire at once.
+  if (!(Number.isInteger(options.timeout) && options.timeout >= 1000 && options.timeout < 2 ** 31)) usage('--timeout must be a whole number of ms, 1000 or more');
   return options;
 }
 
@@ -207,7 +209,6 @@ export function pageFacts(html, parse) {
     own.map((node) => node[key]).find((value) => typeof value === 'string') ?? itemprop(key) ?? meta('property', openGraph) ?? null;
 
   const links = all.filter((node) => node.tagName === 'a' && attr(node, 'href'));
-  const images = new Set(main.filter((node) => node.tagName === 'img').map((node) => attr(node, 'src') ?? attr(node, 'data-src')));
   const mainText = squash(text(root, isOutsideContent));
   const title = all.find((node) => node.tagName === 'title');
   return {
@@ -224,7 +225,7 @@ export function pageFacts(html, parse) {
     timeElements: main.filter((node) => node.tagName === 'time').map((node) => attr(node, 'datetime') ?? squash(text(node))).slice(0, 5),
     trustLinks: findTrustLinks(links),
     sponsoredLinks: links.filter((link) => /\bsponsored\b/i.test(attr(link, 'rel') ?? '')).length,
-    media: { images: images.size, video: count('video', 'iframe'), tables: count('table') },
+    media: { images: count('img'), video: count('video', 'iframe'), tables: count('table') },
     jsonLdTypes: [...new Set(jsonLd.flatMap((node) => node['@type'] ?? []))].sort(),
     text: mainText,
   };
@@ -347,14 +348,26 @@ async function pool(items, concurrency, task) {
   return results;
 }
 
-/** Rows of a URL list or a redirect map; a first line without a dot or a slash in its first cell is the header. */
-async function readRows(file) {
+/**
+ * Rows of a URL list or, with `isMap`, of a redirect map, whose statuses have to make sense: a wrong one
+ * would skip the page. A first line without a dot or a slash in its first cell is the header.
+ */
+async function readRows(file, { isMap } = {}) {
   const rows = [];
   (await readFile(file, 'utf8')).split(/\r?\n/).forEach((line, index) => {
     if (!line.trim() || line.trimStart().startsWith('#')) return;
     const [old, status = '', target = ''] = line.split(',').map((cell) => cell.trim());
-    if (URL.canParse(old) && (!target || URL.canParse(target))) rows.push({ old: new URL(old).href, status: Number(status), target });
-    else if (index > 0 || /[./]/.test(old)) usage(`${file}, line ${index + 1}: not an absolute URL: ${line}`);
+    const reject = (problem) => usage(`${file}, line ${index + 1}: ${problem}: ${line}`);
+    if (!URL.canParse(old) || (target && !URL.canParse(target))) {
+      if (index > 0 || /[./]/.test(old)) reject('not an absolute URL');
+      return;
+    }
+    const row = { old: new URL(old).href, status: Number(status), target };
+    if (isMap) {
+      if (!MAP_STATUS.includes(row.status)) reject(`status is not one of ${MAP_STATUS.join(', ')}`);
+      if (row.status >= 300 && row.status < 400 && !target) reject('a redirect needs a target');
+    }
+    rows.push(row);
   });
   return rows;
 }
@@ -393,7 +406,7 @@ async function snapshot(options) {
 async function compare(options) {
   const { parse } = await loadParse5();
   const { pages = {} } = JSON.parse(await readFile(options.inputs[0], 'utf8'));
-  const map = new Map((options.map ? await readRows(options.map) : []).map((row) => [row.old, row]));
+  const map = new Map((options.map ? await readRows(options.map, { isMap: true }) : []).map((row) => [row.old, row]));
   const oldByUrl = new Map(); // many old pages may lead to one new page: fetch it once
   let removed = 0;
   for (const old of Object.keys(pages)) {
@@ -439,7 +452,7 @@ async function compare(options) {
   return total ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const options = parseArgs(process.argv.slice(2));
   try {
     process.exitCode = await { show, snapshot, compare }[options.mode](options);

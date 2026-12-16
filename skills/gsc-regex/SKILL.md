@@ -23,7 +23,9 @@ Ready patterns: [references/patterns.md](references/patterns.md).
    For any language with accented letters use `(^|\s)` before a word and `(\s|$)` after it. For words, count
    `\S+` instead of `\w+`.
 5. **Cover both spellings.** People type without accents: `kt[óo]r[yae]`, `m[üu]nchen`.
-6. **The limit is 4,096 characters** per pattern. Split a longer list of cities or part numbers.
+6. **Every character counts.** Spaces around `|` are part of the pattern, an unescaped dot matches any character
+   (`1.4` also finds `104`), and the page filter sees the full address, so `^/blog/` finds nothing.
+7. **The limit is 4,096 characters** per pattern. Split a longer list of cities or part numbers.
 
 ## Workflow
 
@@ -62,7 +64,8 @@ Avoid an open `\S*` after a short stem: it starts matching words of other langua
 node scripts/gsc-regex.mjs list
 node scripts/gsc-regex.mjs show questions-en
 
-# lint: RE2 limits, ASCII-only classes, lost or doubled backslashes, placeholders, loose short words
+# lint: RE2 limits, ASCII-only classes, lost or doubled backslashes, placeholders, loose short words,
+# spaces around |, unescaped dots in numbers, a bare path after ^
 node scripts/gsc-regex.mjs check '^(\w+\s){4,}\w+$'
 
 # test on an export (Queries.csv from the report, or a text file with one query per line)
@@ -73,6 +76,8 @@ node scripts/gsc-regex.mjs url '^\S+(\s\S+){4,}$' --property sc-domain:example.c
 ```
 
 Every command takes `--preset <name>` instead of a pattern, or `--file <path>` when shell quoting gets in the way.
+Git Bash on Windows rewrites an argument like `/blog/` into a disk path before the script sees it: use `--file`, or put
+`MSYS_NO_PATHCONV=1` in front of the command.
 `test` uses the JavaScript engine, which is close to RE2 for patterns that pass `check`; the report has the final word.
 
 ## Using the filter
@@ -98,8 +103,9 @@ Every command takes `--preset <name>` instead of a pattern, or `--file <path>` w
 
 - Google hides rare queries, and with a query filter on they vanish from the chart total too. The result is a sample:
   do not calculate "what share of traffic comes from questions".
+- `long-tail` counts runs of characters between spaces. Say "at least five words" only as a shorthand.
 - Segments overlap. Do not add them up.
-- AI Mode impressions and clicks are part of the general report with no label. The follow-up patterns are an
-  approximation, and query length alone is not proof of AI: pasted error messages and product specs are long too.
+- AI Mode impressions and clicks are part of the general report with no label. The follow-up patterns are a clue: never
+  say that a given query came from AI Mode. Query length alone is not proof of AI: pasted error messages and product specs are long too.
 - For brand and non-brand, prefer the built-in branded queries filter when the property has it.
 - Queries can identify a client. Do not copy them into public text, tickets or commits without permission.

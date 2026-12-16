@@ -1,6 +1,6 @@
 ---
 name: seo-deploy-check
-description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring; for a migration, a second checklist adds the old-URL inventory, before/after measurement, analytics continuity, off-site references and the 30 days after launch. The checklist is technical checks only, no fluff; content strategy, link building and local SEO are out of scope.
+description: Technical SEO deployment verification and SEO tests in CI - what to check so a deploy does not break indexing. Use when releasing or migrating a site, changing URLs/redirects/canonicals/robots/sitemap, adding build-time SEO checks to CI, reviewing a PR that touches routing, metadata, structured data or internal linking, or briefing an agent to implement or audit any of that. Covers the indexing contract (noindex, canonical, host, sitemap, robots), redirects and status codes, content in the served HTML, internal linking, structured data, Core Web Vitals, explicit exceptions with review dates, and post-deploy smoke tests with Search Console monitoring; for a migration, a second checklist adds the old-URL inventory, before/after measurement, analytics continuity, off-site references and the 30 days after launch. The checklist is technical checks only, no fluff; whether the content is good and fits the query belongs to page-quality-review; link building and local SEO are out of scope.
 license: MIT
 ---
 
@@ -100,11 +100,15 @@ order:
 1. Before launch: the old-URL inventory comes from at least three sources
    (crawl, sitemap, Search Console pages with impressions in the last 16
    months) and the "before" measurement is saved (clicks per URL, conversions
-   per channel, CrUX history). Neither can be done after the switch.
+   per channel, CrUX history). If the `page-quality-review` skill is installed,
+   save the old pages too (`page-facts.mjs snapshot` on the same list). None of
+   it can be done after the switch.
 2. The redirect test runs the whole inventory on staging, then the same list
    on production right after the switch. The launch condition is 100%
    matching. `scripts/redirect-check.mjs map.csv --base <staging origin>`
-   does the staging run; the same map without `--base` the production one.
+   does the staging run; the same map without `--base` the production one. A
+   redirect that works does not show what the page lost: `page-facts.mjs compare`
+   does, or a sample of each page type compared by hand.
 3. Measurement and off-site references (GA4/GTM, Meta Pixel, Search Console
    verification, Google Ads final URLs, Merchant Center, Meta domain) are
    checked on launch day. The agent lists what each needs for the owner; it

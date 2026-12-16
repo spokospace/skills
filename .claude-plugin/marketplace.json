@@ -4,18 +4,19 @@
     "name": "spoko.space"
   },
   "metadata": {
-    "description": "Portable Agent Skills for the spokospace stack, compatible with Claude Code and other Agent Skills clients: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), before/after QA screenshots, technical SEO deployment checks.",
+    "description": "Portable Agent Skills for the spokospace stack, compatible with Claude Code and other Agent Skills clients: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), before/after QA screenshots, technical SEO deployment checks, Search Console regex filters.",
     "version": "1.4.0"
   },
   "plugins": [
     {
       "name": "spoko",
-      "description": "Filament v5 conventions, specialist Laravel and frontend code review, feature planning with a research document, a spec and clickable mockups of interface decisions, before/after visual regression screenshots with axe, and technical SEO deployment verification (indexing contract, redirects, SEO tests in CI).",
+      "description": "Filament v5 conventions, specialist Laravel and frontend code review, feature planning with a research document, a spec and clickable mockups of interface decisions, before/after visual regression screenshots with axe, technical SEO deployment verification (indexing contract, redirects, SEO tests in CI), and tested regex filters for Google Search Console.",
       "source": "./",
       "strict": false,
       "skills": [
         "./skills/filament-v5",
         "./skills/frontend-review",
+        "./skills/gsc-regex",
         "./skills/laravel-review",
         "./skills/plan-prototype",
         "./skills/plan-spec",

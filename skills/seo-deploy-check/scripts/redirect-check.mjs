@@ -21,7 +21,7 @@
 // Exit 0 = every row matches, 1 = mismatches (one line each), 2 = wrong call or an empty map:
 // a check that examined nothing is broken, not green.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const REDIRECT = new Set([301, 302, 303, 307, 308]);
@@ -143,7 +143,7 @@ export async function checkMap(rows, options) {
   return mismatches.sort((a, b) => a.line - b.line).map((m) => m.text);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const options = parseArgs(process.argv.slice(2));
   let text;
   try {

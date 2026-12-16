@@ -16,14 +16,14 @@ const CASES = [
   ['ai-follow-ups-en', ['yes', 'yes please', 'can you show me a picture', 'what about diesel'], ['yes album', 'show room']],
   ['ai-follow-ups-pl', ['tak', 'więcej proszę', 'pokaż schemat', 'pokaz schemat'], ['tak zwany', 'pokazy mody paryż']],
   ['comparisons-en', ['a vs b', 'ahrefs alternative'], ['stop sign', 'canvas bag']],
-  ['comparisons-pl', ['porównanie opon', 'najlepsze opony', 'roznica miedzy a i b'], ['canvas']],
+  ['comparisons-pl', ['porównanie opon', 'najlepsze opony', 'roznica miedzy a i b', 'czym się różni a od b', 'czym rozni sie a od b', 'czym różnią się opony'], ['canvas', 'czym myć auto']],
   ['buying-en', ['used cars for sale', 'price list'], ['priceless art', 'dealer']],
   ['buying-pl', ['ile kosztuje opona', 'cena opony', 'opony olx'], ['scena', 'ocena opon']],
   ['store-en', ['shoe store', 'outlet'], ['restore backup', 'photoshop']],
   ['near-me', ['shoes near me'], ['shoes nearby']],
   ['towns-example', ['pralnia w krakowie', 'wroclaw pralnia', 'katowicach'], ['pralnia gdańsk']],
   ['problems-en', ['app not working', 'fix zipper'], ['fixture', 'prefix']],
-  ['problems-pl', ['nie działa radio', 'nie dziala radio', 'błąd 500', 'objawy zużycia'], ['fan blade']],
+  ['problems-pl', ['nie działa radio', 'nie dziala radio', 'błąd 500', 'objawy zużycia', 'naprawa skrzyni', 'jak naprawic zamek'], ['fan blade', 'naprawdę dobre auto']],
   ['year', ['polo 2024', '2026 trends'], ['1k0 2024abc', '120245']],
   ['part-number-vag', ['000 915 089 BC', '6R0853651'], ['vw polo 2012']],
   ['language-folder', ['https://example.com/pl/blog/'], ['https://example.com/en/pl/']],
@@ -51,8 +51,15 @@ test('lint reports what RE2 or Search Console rejects', () => {
 });
 
 test('lint warns about patterns that work but return the wrong rows', () => {
-  for (const pattern of ['^(\\w+\\s){4,}\\w+$', '\\bżarów', 'b(clean|fix)b', '([^" "]*s){7,}?', 'near me|in [cityname]', 'who|what|is', 'top']) {
+  for (const pattern of ['^(\\w+\\s){4,}\\w+$', '\\bżarów', 'b(clean|fix)b', '([^" "]*s){7,}?', 'near me|in [cityname]', 'who|what|is', 'top',
+    'pricing | discount', '(pricing |discount)', 'polo 1.4', '^/blog/', '^(/pl/|/en/)', '^(?:\\/blog)']) {
     assert.deepEqual([...new Set(levels(pattern))], ['warning'], pattern);
+  }
+});
+
+test('lint accepts the correct form of the same patterns', () => {
+  for (const pattern of ['pricing|discount', '[ |]pricing', 'pricing \\| discount', 'polo 1\\.4', 'polo 1[.]4', '/blog/', '^https://[^/]+/blog/', '(^|\\s)pricing(\\s|$)']) {
+    assert.deepEqual(lint(pattern), [], pattern);
   }
 });
 

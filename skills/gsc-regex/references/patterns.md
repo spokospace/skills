@@ -7,7 +7,8 @@ Custom (regex) → Matches regex.
 
 ### long-tail
 
-At least five words. `{4,}` is five words or more, `{7,}` is eight or more. The popular `^(\w+\s){4,}\w+$` lost 13% to
+At least five runs of characters separated by spaces. These are usually words, but a lone dash counts as one and
+`how-to-check` is a single run. `{4,}` is five or more, `{7,}` is eight or more. The popular `^(\w+\s){4,}\w+$` lost 13% to
 85% of these queries on 23 tested sites.
 
 ```text
@@ -50,7 +51,9 @@ One or two words.
 
 ## AI Mode follow-ups
 
-Short replies that make sense only inside a conversation. An approximation: some come from voice search.
+Short replies that make sense only inside a conversation. Google counts every follow-up in AI Mode as a new query
+([Search Console Help](https://support.google.com/webmasters/answer/7042828?hl=en)) but does not label it. The patterns
+are a clue, not proof that a query came from AI Mode: some come from voice search.
 
 ### ai-follow-ups-en
 
@@ -77,7 +80,7 @@ Add `top`, `best` or `reviews?` only inside the boundaries: a loose `top` matche
 ### comparisons-pl
 
 ```text
-(^|\s)(vs|por[óo]wnanie|ranking|opinie|zamienniki?|r[óo][żz]nic[ae]|najleps\S+|lepsz\S+)(\s|$)
+(^|\s)(vs|por[óo]wnanie|ranking|opinie|zamienniki?|r[óo][żz]nic[ae]|czym (si[ęe] )?r[óo][żz]ni[ąa]?|najleps\S+|lepsz\S+)(\s|$)
 ```
 
 ## Buying intent
@@ -132,8 +135,11 @@ krak[óo]w|wroc[łl]aw|katowic
 
 ### problems-pl
 
+Not every inflected form is covered (`naprawiony`, `naprawiają`). Add the ones present in the queries. Some matches ask
+about the price of a repair, not its cause.
+
 ```text
-(^|\s)(problem(y|em|u|[óo]w)?|usterk[aię]|awari[aięe]|b[łl][ąaęe]d(y|em|[óo]w)?|objawy|nie (dzia[łl]a|w[łl][ąa]cza|odpala))(\s|$)
+(^|\s)(problem(y|em|u|[óo]w)?|usterk[aię]|awari[aięe]|b[łl][ąaęe]d(y|em|[óo]w)?|objawy|napraw[aęy]|naprawi[ćc]|nie (dzia[łl]a|w[łl][ąa]cza|odpala))(\s|$)
 ```
 
 ## Codes and numbers
@@ -179,6 +185,9 @@ CTR by page.
 | `([^" "]*s){7,}?` | lost backslash before `s` | `long-tail` with `{7,}` |
 | `b(clean\|fix)b` | lost backslashes: looks for the letter "b" | `\b(clean\|fix)\b` |
 | `^(who\|what)\\b` | doubled backslash, copied from code | `questions-en` |
+| `geo \| aeo` | the spaces are part of the pattern | `geo\|aeo` |
+| `1.4` | an unescaped dot matches any character, so also `104` | `1\.4` |
+| `^/blog/` on pages | addresses start with `https://`, so no rows | `/blog/` or the full address |
 | `near me\|in [cityname]` | placeholder read as a set of letters | a list of real towns |
 | `^(?!.*brand).*$` | lookahead, not in RE2 | the brand name with "Doesn't match regex" |
 | `\b(usa\|uk)\b` on Polish or German queries | `\b` fires before an accented letter | `(^\|\s)(usa\|uk)(\s\|$)` |

@@ -67,6 +67,17 @@ export function lint(pattern) {
   if (/(?:^|[(|])b\(.+\)b(?:$|[)|])/.test(code) || /\][*+]s[)*+{]/.test(code)) {
     add('warning', 'Looks like a lost backslash: "b(...)b" or "]*s" probably meant \\b or \\s.');
   }
+  // Character classes are blanked, so "[ |]" and "[^/]" do not count as a space or a path.
+  const outside = code.replace(/\\.|\[\^?\]?(?:\\.|[^\]\\])*\]/g, (token) => (token[0] === '[' ? '[]' : token));
+  if (/ \||(?<!\\)\| /.test(outside)) {
+    add('warning', 'Spaces around | are part of the pattern: "geo | aeo" needs a space after "geo" or before "aeo". Remove them.');
+  }
+  if (/\d\.\d/.test(outside)) {
+    add('warning', 'An unescaped dot matches any character: 1.4 also finds 104. Write 1\\.4.');
+  }
+  if (/\^(?:\((?:\?:)?)*\\?\//.test(outside)) {
+    add('warning', 'Page addresses start with https://, so a path right after ^ finds nothing. Drop ^ or write the full address.');
+  }
   for (const [placeholder] of code.matchAll(/\[[a-z]{4,}\]/gi)) {
     add('warning', `${placeholder} matches any single one of these letters. If it is a placeholder, replace it.`);
   }

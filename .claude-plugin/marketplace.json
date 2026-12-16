@@ -4,13 +4,13 @@
     "name": "spoko.space"
   },
   "metadata": {
-    "description": "Portable Agent Skills for the spokospace stack, compatible with Claude Code and other Agent Skills clients: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), before/after QA screenshots, technical SEO deployment checks, page quality reviews, Search Console regex filters.",
+    "description": "Portable Agent Skills for the spokospace stack, compatible with Claude Code and other Agent Skills clients: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), before/after QA screenshots, technical SEO deployment checks, whole-site SEO audits, page quality reviews, Search Console regex filters.",
     "version": "1.5.0"
   },
   "plugins": [
     {
       "name": "spoko",
-      "description": "Filament v5 conventions, specialist Laravel and frontend code review, feature planning with a research document, a spec and clickable mockups of interface decisions, before/after visual regression screenshots with axe, technical SEO deployment verification (indexing contract, redirects, SEO tests in CI), page quality and search intent reviews based on Google's Search Quality Evaluator Guidelines, and tested regex filters for Google Search Console.",
+      "description": "Filament v5 conventions, specialist Laravel and frontend code review, feature planning with a research document, a spec and clickable mockups of interface decisions, before/after visual regression screenshots with axe, technical SEO deployment verification (indexing contract, redirects, SEO tests in CI), SEO audits of a whole live site with a bundled crawler, page quality and search intent reviews based on Google's Search Quality Evaluator Guidelines, and tested regex filters for Google Search Console.",
       "source": "./",
       "strict": false,
       "skills": [
@@ -22,7 +22,8 @@
         "./skills/plan-prototype",
         "./skills/plan-spec",
         "./skills/qa-screenshots",
-        "./skills/seo-deploy-check"
+        "./skills/seo-deploy-check",
+        "./skills/site-seo-audit"
       ]
     }
   ]

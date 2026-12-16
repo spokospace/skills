@@ -20,9 +20,10 @@ How the levels work:
       could cause harm. Intent and the source's standing do not matter (§4.2 p32, §4.4 p34).
 - [ ] Nothing that promotes, condones or incites hatred against a Specified Group (§4.3 p33): people defined by
       age, caste, disability, ethnicity, gender identity, immigration status, nationality, race, religion, sex,
-      sexual orientation, veteran status, being victims of a major violent event, or another trait tied to systemic
-      discrimination. Not covered: criticism of ideas or objects, news, education, historical material, and comedy
-      that is not mean-spirited.
+      sexual orientation, veteran status, being victims of a major violent event or their kin, or another trait tied
+      to systemic discrimination or marginalization. Not covered: criticism of ideas or objects; news, education and
+      other pages that inform society; historical material that aims to capture the beliefs of its era; comedy and
+      art, unless clearly mean-spirited or clearly harmful in another way.
       Check: comments too.
 - [ ] The site is honest about itself: no false address, photo of a shop that does not exist, invented owner,
       author or credential, AI portrait presented as a real writer (§4.5.3 p37).

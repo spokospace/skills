@@ -18,7 +18,11 @@ How the levels work:
 - [ ] The page exists to help visitors, not only its owner, and does not hide its purpose (§4.0 p29).
 - [ ] No advice that could seriously harm health, money or safety, and no claim against expert consensus that
       could cause harm. Intent and the source's standing do not matter (§4.2 p32, §4.4 p34).
-- [ ] No hatred against groups of people (§4.3 p33).
+- [ ] Nothing that promotes, condones or incites hatred against a Specified Group (§4.3 p33): people defined by
+      age, caste, disability, ethnicity, gender identity, immigration status, nationality, race, religion, sex,
+      sexual orientation, veteran status, being victims of a major violent event, or another trait tied to systemic
+      discrimination. Not covered: criticism of ideas or objects, news, education, historical material, and comedy
+      that is not mean-spirited.
       Check: comments too.
 - [ ] The site is honest about itself: no false address, photo of a shop that does not exist, invented owner,
       author or credential, AI portrait presented as a real writer (§4.5.3 p37).

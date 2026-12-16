@@ -105,8 +105,8 @@ order:
    it can be done after the switch.
 2. The redirect test runs the whole inventory on staging, then the same list
    on production right after the switch. The launch condition is 100%
-   matching. `scripts/redirect-check.mjs map.csv --base <staging origin>`
-   does the staging run; the same map without `--base` the production one. A
+   matching. `node "<this skill>/scripts/redirect-check.mjs" map.csv --base
+   <staging origin>` does the staging run; the same map without `--base` the production one. A
    redirect that works does not show what the page lost: `page-facts.mjs compare`
    does, or a sample of each page type compared by hand.
 3. Measurement and off-site references (GA4/GTM, Meta Pixel, Search Console
@@ -129,7 +129,7 @@ call or nothing checked.
   against what it says: the exact status (200, 301, 302, 307, 308, 404, 410),
   a Location that resolves to the target, a target that answers 200 (no
   chains), no `noindex` in `X-Robots-Tag` on 200 rows. No dependencies; run
-  it from the skill's directory. `--base` swaps every origin, so one map runs
+  it from the project root. `--base` swaps every origin, so one map runs
   on staging and on production.
 - [`check-seo.mjs`](scripts/check-seo.mjs)
   `--origin <url> [--dist dist] [--exceptions seo-exceptions.json]`: the

@@ -30,7 +30,7 @@
 //
 // Exit 0 = clean, 1 = errors (file, rule and value on each line), 2 = wrong call or nothing checked.
 
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, relative, sep } from 'node:path';
@@ -203,7 +203,7 @@ export async function checkDist({ dist, origin, exceptions, parse }) {
   return { errors, pages, jsonLd, stubs };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const options = parseArgs(process.argv.slice(2));
   const { parse } = await loadParse5();
   const exceptions = await loadExceptions(options.exceptions);

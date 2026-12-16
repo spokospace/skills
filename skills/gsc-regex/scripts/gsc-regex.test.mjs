@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { compile, lint, loadPresets, matchQueries, MAX_LENGTH, parseQueries, reportUrl } from './gsc-regex.mjs';
 
 const presets = loadPresets();
@@ -90,4 +91,10 @@ test('report link keeps the pattern intact', () => {
   assert.equal(url.searchParams.get('query'), '~^\\S+(\\s\\S+){4,}$');
   assert.equal(url.searchParams.get('resource_id'), 'sc-domain:example.com');
   assert.equal(url.searchParams.get('num_of_days'), '90');
+});
+
+test('the module can be imported when the first argument is not a file', () => {
+  const code = `import(${JSON.stringify(new URL('./gsc-regex.mjs', import.meta.url).href)})`;
+  const { status, stderr } = spawnSync(process.execPath, ['-e', code, 'no-such-file'], { encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
 });

@@ -1,6 +1,6 @@
 ---
 name: laravel-review
-description: Reviews Laravel, Filament v5 and Livewire changes using six concrete specialist checklists (migrations, Eloquent, Filament, security, modern PHP, and frontend/Livewire). Use before committing or opening a PR in a Laravel project. Delegates checks in parallel when subagents are available; otherwise runs them sequentially. Applies Critical/High fixes, proposes Medium fixes, and reports Low findings.
+description: Reviews Laravel, Filament v5 and Livewire changes using seven concrete specialist checklists (migrations, Eloquent, Filament, security, modern PHP, frontend/Livewire, and testing). Use before committing or opening a PR in a Laravel project. Delegates checks in parallel when subagents are available; otherwise runs them sequentially. Applies Critical/High fixes, proposes Medium fixes, and reports Low findings.
 ---
 
 # Laravel/Filament Code Review
@@ -22,12 +22,14 @@ Inspect these files in parallel when supported and build a "stack manifest" stri
 - Terminal: `cat composer.json | head -30` — get `require.php` and direct deps
 - Terminal: `cat composer.lock 2>/dev/null | grep -E '"name"|"version"' | head -200 | grep -B1 -E 'laravel/framework|filament/filament|livewire/livewire|spatie/laravel-permission|spatie/laravel-activitylog|laravel/horizon|laravel/sanctum|laravel/passport|nesbot/carbon'` — versions of key packages
 - Terminal: `cat package.json 2>/dev/null | head -40` — Tailwind / Alpine / Vite versions
+- Terminal: `grep -hE '"(phpunit/phpunit|pestphp/pest|pestphp/pest-plugin-browser|laravel/dusk|@playwright/test)"' composer.json package.json 2>/dev/null` — test tools in use
 - Terminal: `cat artisan 2>/dev/null | head -5` — confirms it's a Laravel root
 
 Build manifest like:
 ```
 Stack: PHP 8.3 / Laravel 11.x / Filament v5.0 / Livewire 4.3 / Tailwind v4.1 / Alpine 3.x
 Notable: Spatie permissions ^6, Activity Log ^4, Horizon ^5
+Tests: Pest ^4, @playwright/test ^1.63
 ```
 
 If a manifest field is unknown, note it as `unknown` — agents will adapt their suggestions.
@@ -38,9 +40,9 @@ Run `git diff --cached` first. If empty, run `git diff HEAD`. If still empty, ex
 
 Capture the FULL diff — every agent gets the complete diff so they have cross-file context.
 
-## Phase 2: Run the 6 specialist reviews
+## Phase 2: Run the 7 specialist reviews
 
-When the host supports subagents or delegated tasks, launch the six specialists concurrently. Give each specialist the full diff, the stack manifest, its complete domain checklist, and the output format below. If the host has no subagent capability, perform the same six reviews sequentially yourself. Do not omit a domain just because parallel delegation is unavailable.
+When the host supports subagents or delegated tasks, launch the seven specialists concurrently. Give each specialist the full diff, the stack manifest, its complete domain checklist, and the output format below. If the host has no subagent capability, perform the same seven reviews sequentially yourself. Do not omit a domain just because parallel delegation is unavailable.
 
 Each agent gets:
 1. The full diff
@@ -80,10 +82,11 @@ Each specialist's domain checklist lives in a reference file next to this skill.
 | 4 | security | XSS, CSRF, mass assignment, path traversal, env leaks, routes↔controller drift | `ref/security.md` |
 | 5 | php-modern-resilience | type safety, exception handling, HTTP retry budget, modern PHP idioms | `ref/php-modern.md` |
 | 6 | frontend-livewire | Blade, Livewire 4, Alpine, Tailwind, a11y, JS globals | `ref/frontend-livewire.md` |
+| 7 | testing | missing coverage, feature tests, browser tests (Playwright, Pest, Dusk), parallel runs | `ref/testing.md` |
 
 ## Phase 3: Aggregate and fix
 
-After all six specialist reviews finish, collect and consolidate findings.
+After all seven specialist reviews finish, collect and consolidate findings.
 
 **Step 1 — De-duplicate**: if two agents flag the same `file:line` (e.g. eloquent + security both flag a query), keep the more severe finding.
 
@@ -131,5 +134,5 @@ Low (skipped, run again with --fix-low):
 
 - Argument `--fix-low`: when invoked with `--fix-low`, run the same phases but auto-apply Low findings too (same policy as Critical/High).
 - Run this before a general-purpose cleanup pass: this skill covers Laravel-specific correctness and security patterns, while generic cleanup focuses on reuse, quality, and efficiency. They complement one another.
-- This skill is informed by ~182 real Copilot/CodeRabbit findings across `polo-blue/panel.polo.blue` (60+ closed PRs reviewed) and `polo-blue/garazyn.polo.blue` (PRs #75, #82, #84, #85, #86, #94 across 10 review rounds + multiple inline-comment regressions). Patterns are concrete, not principles. The skill itself is iterated when Copilot catches something we missed — every miss → new checklist entry with a pinpoint "Real example" reference.
+- This skill is informed by ~182 real Copilot/CodeRabbit findings across `polo-blue/panel.polo.blue` (60+ closed PRs reviewed) and `polo-blue/garazyn.polo.blue` (PRs #75, #82, #84, #85, #86, #94 across 10 review rounds + multiple inline-comment regressions). Patterns are concrete, not principles. The skill itself is iterated when Copilot catches something we missed — every miss → new checklist entry with a pinpoint "Real example" reference. Entries in `ref/testing.md` marked "Measured" come from repeated runs of the same browser tests in two of these apps instead.
 - If the repository defines an additional project-local skill, invoke it after this review for repository-specific conventions.

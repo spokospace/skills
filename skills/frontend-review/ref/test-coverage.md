@@ -40,3 +40,5 @@ The post-expiry failure message must name a concrete action (e.g., "run `workflo
 11. **Interaction tests for live model write**: prove the model received the keystroke (e.g., `aria-valuenow` reflects it before blur, OR the input's displayed value is the typed string), then prove blur clamps to bounds.
 
 12. **`prepareForScreenshot`-style helpers misused for non-screenshot tests**: they do font/image/scroll work irrelevant to interaction tests. Use a lighter `waitForSelector`.
+
+13. **Assertion already true before the action**: `getByText('Saved')` matches a case-insensitive substring by default, so a helper text containing "saved" passes the test even when saving is broken, and `.first()` hides the extra match that strict mode would report. Scope the locator to the element the action creates (e.g. `page.getByRole('status').filter({ hasText: 'Saved' })`), or assert the saved value after a reload. Break the feature once on purpose and confirm that the test fails.

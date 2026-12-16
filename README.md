@@ -2,7 +2,7 @@
 
 Portable Agent Skills for the spokospace stack. One canonical set of instructions for Claude Code, Codex, ChatGPT plugins, and other compatible agents.
 
-## Install
+## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=download&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Install
 
 Choose the installation method for your agent. The skill instructions live only in `skills/`; each platform integration points to that same directory.
 
@@ -105,7 +105,7 @@ Agent Skills standardizes the skill format, not every agent's available tools. S
 
 ## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=list&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Skills
 
-| Skill&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description |
+| Skill&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description |
 |-------|-------------|
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Laravel&color=FF2D20" align="absmiddle" /> [filament-v5](skills/filament-v5/SKILL.md) | Filament v5 namespaces, form fields, schema layouts, actions, table, infolist, blade components. Auto-triggers when editing `app/Filament/` or importing `Filament\` namespace. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=PHP&color=777BB4" align="absmiddle" /> [laravel-review](skills/laravel-review/SKILL.md) | Specialist code review for Laravel + Filament v5 + Livewire 4 stacks. Seven domain checklists (migrations, Eloquent, Filament, security, modern PHP, frontend/Livewire, testing); parallel when supported, sequential otherwise. Run before commit/PR. |
@@ -113,9 +113,33 @@ Agent Skills standardizes the skill format, not every agent's available tools. S
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=Playwright&color=2EAD33" align="absmiddle" /> [qa-screenshots](skills/qa-screenshots/SKILL.md) | Before/after visual regression check for a web change: full-page and focus screenshots at 320, 375, 768 and 1440 px, axe (WCAG 2.2 A+AA) at every width, layout and readability checks (sideways scroll, cut, covered, invisible or tiny text, tables unreadable on phones, text contrast axe leaves undecided, measured from pixels), a pixel diff that separates the changed element (FOCUS) from the rest of the page, and evidence pushed to a `qa-evidence/<issue>` tag with a ready "Screenshots" section for the PR. Bundled scripts with pinned Playwright, axe and pixelmatch; works with a container Chromium (`CHROME_PATH`) or a local Chrome. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=file&color=0d87cd" align="absmiddle" /> [plan-spec](skills/plan-spec/SKILL.md) | Plans a feature before any code is written: research of the current code with `file:line` in its own document, then a spec the owner can read and approve (problem and solution from the user's side, decisions with a status, acceptance criteria, phases that each fit one pull request, how the change ships). Conversation mode asks the open questions and waits; `--auto` takes the safest defaults for unattended agents and lists them for confirmation. A bundled script checks that every code reference resolves and every criterion is covered by a phase. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=eye&color=0d87cd" align="absmiddle" /> [plan-prototype](skills/plan-prototype/SKILL.md) | Answers an interface question with two or three clickable mockups instead of a description: one self-contained HTML file per variant (made-up data, opens from disk with the network off), every state of the screen behind a link, a context file with what is compared and the recommendation, screenshots at 375, 768 and 1440 px through `qa-screenshots`. A correction is a new revision next to the old one. Bundled check script with tests. |
-| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=search&color=0d87cd" align="absmiddle" /> [seo-deploy-check](skills/seo-deploy-check/SKILL.md) | Technical SEO deployment verification: what to check so a deploy does not break indexing. A 32-point no-fluff checklist (indexing contract, redirects, content in the HTML, internal linking, structured data, Core Web Vitals, CI automation and monitoring) plus the workflow around it — test the built HTML with a parser, explicit exceptions with review dates, seeded-failure acceptance when briefing an agent. A second, 29-point checklist covers migrations (before launch, launch day, measurement, outside the site, 30 days after). Bundled scripts with tests: a redirect-map check for staging and production, and a parse5 check of the built HTML. Run before a release or migration, and when adding SEO tests to CI. |
-| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=file&color=0d87cd" align="absmiddle" /> [page-quality-review](skills/page-quality-review/SKILL.md) | Reviews a page, a template change or a whole site for content quality, trust and fit to the search query, based on Google's Search Quality Evaluator Guidelines (December 10, 2026 edition) with section and page references. Covers filler, misleading claims, outdated content and false dates, authors and contact information, page types from shops to 404 pages, and multi-part queries; a separate list names what the guidelines accept or never mention, to keep false alarms out of the report. Bundled script with tests: collects page facts, saves them before a migration and reports what each page lost after it. Pairs with `seo-deploy-check`, which covers the technical side. |
-| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=list&color=0d87cd" align="absmiddle" /> [gsc-regex](skills/gsc-regex/SKILL.md) | Regex filters for Google Search Console that were run on real data: questions, comparisons, buying intent, local, problems, long-tail, AI Mode follow-ups, part numbers and URL filters, in English and Polish (questions also in German and Norwegian). Covers the RE2 traps that return wrong rows without an error (ASCII-only `\w` and `\b`, partial matching, lost backslashes, no lookahead). Bundled script with tests: lints a pattern, tests it on an exported query list and builds a link to the filtered report. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=rocket&color=0d87cd" align="absmiddle" /> [seo-deploy-check](skills/seo-deploy-check/SKILL.md) | Technical SEO deployment verification: what to check so a deploy does not break indexing. A 32-point no-fluff checklist (indexing contract, redirects, content in the HTML, internal linking, structured data, Core Web Vitals, CI automation and monitoring) plus the workflow around it — test the built HTML with a parser, explicit exceptions with review dates, seeded-failure acceptance when briefing an agent. A second, 29-point checklist covers migrations (before launch, launch day, measurement, outside the site, 30 days after). Bundled scripts with tests: a redirect-map check for staging and production, and a parse5 check of the built HTML. Run before a release or migration, and when adding SEO tests to CI. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=star&color=0d87cd" align="absmiddle" /> [page-quality-review](skills/page-quality-review/SKILL.md) | Reviews a page, a template change or a whole site for content quality, trust and fit to the search query, based on Google's Search Quality Evaluator Guidelines (December 10, 2026 edition) with section and page references. Covers filler, misleading claims, outdated content and false dates, authors and contact information, page types from shops to 404 pages, and multi-part queries; a separate list names what the guidelines accept or never mention, to keep false alarms out of the report. Bundled script with tests: collects page facts, saves them before a migration and reports what each page lost after it. Pairs with `seo-deploy-check`, which covers the technical side. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=chart-bar&color=0d87cd" align="absmiddle" /> [gsc-regex](skills/gsc-regex/SKILL.md) | Regex filters for Google Search Console that were run on real data: questions, comparisons, buying intent, local, problems, long-tail, AI Mode follow-ups, part numbers and URL filters, in English and Polish (questions also in German and Norwegian). Covers the RE2 traps that return wrong rows without an error (ASCII-only `\w` and `\b`, partial matching, lost backslashes, no lookahead). Bundled script with tests: lints a pattern, tests it on an exported query list and builds a link to the filtered report. |
+
+### Which SEO skill to use
+
+The three SEO skills split the work, so none repeats another. Each also works on its own.
+
+| Skill&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | The question it answers | What you can ask |
+|-------|-------------|-------------|
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=rocket&color=0d87cd" align="absmiddle" /> [seo-deploy-check](skills/seo-deploy-check/SKILL.md) | Can search engines reach and index the pages after this deploy? | "Check this release before it goes live", "Add SEO tests to CI" |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=star&color=0d87cd" align="absmiddle" /> [page-quality-review](skills/page-quality-review/SKILL.md) | Is the page good, trustworthy and what the searcher came for? | "Review the quality of this page", "What did our pages lose in the redesign?" |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=chart-bar&color=0d87cd" align="absmiddle" /> [gsc-regex](skills/gsc-regex/SKILL.md) | What do people type to find the site? | "Give me a Search Console filter for questions in Polish" |
+
+For a full audit use the first two together. For a migration, in this order:
+
+1. **Before the switch:** save the old pages with `page-facts.mjs snapshot` (`page-quality-review`). Once the old site is gone, there is nothing left to compare with.
+2. **On staging, then on production:** test every redirect with `redirect-check.mjs` (`seo-deploy-check`), then run `page-facts.mjs compare` to see what the new pages lost: text, authors, dates, contact links, images. Both read the same `old,status,target` map.
+3. **After the launch:** follow the 30-day part of the migration checklist in `seo-deploy-check`.
+
+Install only these three with:
+
+```bash
+npx skills add spokospace/skills --global --skill seo-deploy-check --skill page-quality-review --skill gsc-regex
+```
+
+The scripts need Node 20 or newer. `page-facts.mjs` and `check-seo.mjs` also need `parse5` in the project you run them from (`npm i -D parse5`).
 
 ### Why filament-v5 exists
 
@@ -142,10 +166,10 @@ Both share the same pipeline: detect the stack (version manifest from `composer.
 2. Add supporting files under `references/`, `scripts/`, or `assets/` inside the skill directory. Existing `ref/` directories are supported and may be migrated gradually.
 3. Keep scripts self-contained and document required runtimes and external tools.
 4. Register the skill in `.claude-plugin/marketplace.json` for Claude Code. The portable plugin and Vercel CLI discover it from `skills/`; do not maintain a second copy.
-5. Update the table above and run `python3 scripts/validate_skills.py`.
+5. Update the table above (the icon names are in the gallery at [github.spoko.space](https://github.spoko.space/); an unknown name shows no icon) and run `python3 scripts/validate_skills.py`.
 6. Open a PR. Keep host-specific tool names out of the canonical skill instructions; see [docs/PORTABILITY.md](docs/PORTABILITY.md).
 
-## Credits
+## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=heart&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Credits
 
 `plan-spec` and `plan-prototype` are written for this stack, with ideas adapted from two MIT-licensed
 collections: [open-mercato/skills](https://github.com/open-mercato/skills) (open questions settled before the
@@ -154,6 +178,6 @@ phases; mockups as self-contained local HTML with a context record, in revisions
 [mattpocock/skills](https://github.com/mattpocock/skills) (a spec written from the user's side without file paths,
 testing decisions, vertical slices; a few throwaway variants as the answer to an interface question).
 
-## License
+## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=file&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> License
 
 [MIT](LICENSE)

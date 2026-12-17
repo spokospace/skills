@@ -2,6 +2,8 @@
 
 Portable Agent Skills for the spokospace stack. One canonical set of instructions for Claude Code, Codex, ChatGPT plugins, and other compatible agents.
 
+[![Version](https://img.shields.io/github/v/tag/spokospace/skills?sort=semver&label=version&color=0d87cd)](https://github.com/spokospace/skills/tags) [![License: MIT](https://img.shields.io/badge/license-MIT-0d87cd)](LICENSE)
+
 ## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=download&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Install
 
 Choose the installation method for your agent. The skill instructions live only in `skills/`; each platform integration points to that same directory.
@@ -33,6 +35,12 @@ Update installed skills with:
 
 ```bash
 npx skills update
+```
+
+Every version has a [tag](https://github.com/spokospace/skills/tags) that says what changed. To install a fixed version instead of the latest `main`, add the tag:
+
+```bash
+npx skills add spokospace/skills#v1.6.0 --global --all
 ```
 
 ### Codex and ChatGPT desktop plugin
@@ -129,6 +137,8 @@ The four SEO skills split the work by occasion: a change (`seo-deploy-check`), a
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=star&color=0d87cd" align="absmiddle" /> [page-quality-review](skills/page-quality-review/SKILL.md) | Is the page good, trustworthy and what the searcher came for? | "Review the quality of this page", "What did our pages lose in the redesign?" |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=chart-bar&color=0d87cd" align="absmiddle" /> [gsc-regex](skills/gsc-regex/SKILL.md) | What do people type to find the site? | "Give me a Search Console filter for questions in Polish" |
 
+An agent picks a skill by its description. When another installed skill covers the same topic (many SEO packs have a `seo-audit`), call the one you want by name: `/site-seo-audit https://example.com` in Claude Code (`/spoko:site-seo-audit` when installed as the plugin), or "use the site-seo-audit skill" in any agent.
+
 For a full audit start with `site-seo-audit` and add `page-quality-review` for a few pages of each template. For a migration, in this order:
 
 1. **Before the switch:** save the old pages with `page-facts.mjs snapshot` (`page-quality-review`). Once the old site is gone, there is nothing left to compare with.
@@ -170,6 +180,11 @@ Both share the same pipeline: detect the stack (version manifest from `composer.
 4. Register the skill in `.claude-plugin/marketplace.json` for Claude Code. The portable plugin and Vercel CLI discover it from `skills/`; do not maintain a second copy.
 5. Update the table above (the icon names are in the gallery at [github.spoko.space](https://github.spoko.space/); an unknown name shows no icon) and run `python3 scripts/validate_skills.py`.
 6. Open a PR. Keep host-specific tool names out of the canonical skill instructions; see [docs/PORTABILITY.md](docs/PORTABILITY.md).
+
+### Releasing a version
+
+1. Raise `version` in `plugin.json` and `.claude-plugin/marketplace.json` in a PR of its own (`chore(release): 1.7.0`). A new skill raises the minor version, a fix the patch version.
+2. After the merge, put an annotated tag on that commit and push it: `git tag -a v1.7.0 <commit> -m "v1.7.0: what is new (#PR)"`, then `git push origin v1.7.0`.
 
 ## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=heart&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Credits
 

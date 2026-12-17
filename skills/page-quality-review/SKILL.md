@@ -1,6 +1,6 @@
 ---
 name: page-quality-review
-description: Review a page or audit a site for content quality, trust and fit to search intent, based on Google's Search Quality Evaluator Guidelines (December 10, 2026 edition). Use for an on-page SEO review, a content or E-E-A-T audit, checking a landing page against its Search Console queries, reviewing a PR that changes a page template, title pattern, author box, dates, ads or pop-ups, and after a migration or redesign to find what pages lost (main content, authors, dates, contact and returns pages, reviews, tools). Covers page purpose, YMYL, filler, misleading claims, outdated content and false dates, who is responsible, reputation, error pages, forums, and query-page fit. Bundled script collects page facts and compares before and after. Not for canonicals, redirects, sitemaps, speed or other technical checks (use seo-deploy-check), nor for link building or keyword research.
+description: Review a page or a site's content for quality, trust and fit to search intent, based on Google's Search Quality Evaluator Guidelines (December 10, 2026 edition). Use for an on-page SEO review, a content or E-E-A-T audit, checking a landing page against its Search Console queries, reviewing a PR that changes a page template, title pattern, author box, dates, ads or pop-ups, and after a migration or redesign to find what pages lost (main content, authors, dates, contact and returns pages, reviews, tools). Covers page purpose, YMYL, filler, misleading claims, outdated content and false dates, who is responsible, reputation, error pages, forums, and query-page fit. Bundled script collects page facts and compares before and after. Not for canonicals, redirects, sitemaps, speed or other technical checks (use site-seo-audit for a live site, seo-deploy-check for a release), nor for link building or keyword research.
 license: MIT
 ---
 
@@ -13,8 +13,9 @@ Numbers such as `§5.2.2 p62` are the section and PDF page in the
 [source](https://guidelines.raterhub.com/searchqualityevaluatorguidelines.pdf).
 
 Technical SEO is the other half. The `seo-deploy-check` skill answers "can
-Google index this"; this one answers "is it worth finding". A full audit runs
-both and keeps the findings apart.
+Google index this" for a release, `site-seo-audit` for a whole live site; this
+one answers "is it worth finding". A full audit starts with `site-seo-audit`,
+adds this one, and keeps the findings apart.
 
 ## Ground rules
 

@@ -17,7 +17,7 @@ The [Vercel Skills CLI](https://github.com/vercel-labs/skills) detects supported
 npx skills add spokospace/skills --global --all
 ```
 
-This installs all nine skills for all agents supported by the CLI that are available in your environment. To install only selected skills or agents, see the [CLI options](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
+This installs all ten skills for all agents supported by the CLI that are available in your environment. To install only selected skills or agents, see the [CLI options](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
 
 Examples:
 
@@ -114,32 +114,34 @@ Agent Skills standardizes the skill format, not every agent's available tools. S
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=file&color=0d87cd" align="absmiddle" /> [plan-spec](skills/plan-spec/SKILL.md) | Plans a feature before any code is written: research of the current code with `file:line` in its own document, then a spec the owner can read and approve (problem and solution from the user's side, decisions with a status, acceptance criteria, phases that each fit one pull request, how the change ships). Conversation mode asks the open questions and waits; `--auto` takes the safest defaults for unattended agents and lists them for confirmation. A bundled script checks that every code reference resolves and every criterion is covered by a phase. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=eye&color=0d87cd" align="absmiddle" /> [plan-prototype](skills/plan-prototype/SKILL.md) | Answers an interface question with two or three clickable mockups instead of a description: one self-contained HTML file per variant (made-up data, opens from disk with the network off), every state of the screen behind a link, a context file with what is compared and the recommendation, screenshots at 375, 768 and 1440 px through `qa-screenshots`. A correction is a new revision next to the old one. Bundled check script with tests. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=rocket&color=0d87cd" align="absmiddle" /> [seo-deploy-check](skills/seo-deploy-check/SKILL.md) | Technical SEO deployment verification: what to check so a deploy does not break indexing. A 32-point no-fluff checklist (indexing contract, redirects, content in the HTML, internal linking, structured data, Core Web Vitals, CI automation and monitoring) plus the workflow around it — test the built HTML with a parser, explicit exceptions with review dates, seeded-failure acceptance when briefing an agent. A second, 29-point checklist covers migrations (before launch, launch day, measurement, outside the site, 30 days after). Bundled scripts with tests: a redirect-map check for staging and production, and a parse5 check of the built HTML. Run before a release or migration, and when adding SEO tests to CI. |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=globe&color=0d87cd" align="absmiddle" /> [site-seo-audit](skills/site-seo-audit/SKILL.md) | SEO audit of a whole live site. A bundled crawler (Node only, nothing to install) reads the sitemaps and internal links politely and reports what stops pages from being found: noindex, canonicals, hreflang, duplicates, broken links, orphans, copies on other hosts, soft 404s, sitemap and JSON-LD faults, grouped by template and ranked by Search Console clicks. It resumes an interrupted crawl and never takes a blocked crawl for a clean site. The instructions cover what a crawl cannot see, known false alarms and the report: a Markdown file in the project that the next audit is compared with. Optional Python script for read-only Search Console data. Shares its robots.txt, pacing and decoding code with the [Uper SEO Auditor](https://uper.pl) extension. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=star&color=0d87cd" align="absmiddle" /> [page-quality-review](skills/page-quality-review/SKILL.md) | Reviews a page, a template change or a whole site for content quality, trust and fit to the search query, based on Google's Search Quality Evaluator Guidelines (December 10, 2026 edition) with section and page references. Covers filler, misleading claims, outdated content and false dates, authors and contact information, page types from shops to 404 pages, and multi-part queries; a separate list names what the guidelines accept or never mention, to keep false alarms out of the report. Bundled script with tests: collects page facts, saves them before a migration and reports what each page lost after it. Pairs with `seo-deploy-check`, which covers the technical side. |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=chart-bar&color=0d87cd" align="absmiddle" /> [gsc-regex](skills/gsc-regex/SKILL.md) | Regex filters for Google Search Console that were run on real data: questions, comparisons, buying intent, local, problems, long-tail, AI Mode follow-ups, part numbers and URL filters, in English and Polish (questions also in German and Norwegian). Covers the RE2 traps that return wrong rows without an error (ASCII-only `\w` and `\b`, partial matching, lost backslashes, no lookahead). Bundled script with tests: lints a pattern, tests it on an exported query list and builds a link to the filtered report. |
 
 ### Which SEO skill to use
 
-The three SEO skills split the work, so none repeats another. Each also works on its own.
+The four SEO skills split the work by occasion: a change (`seo-deploy-check`), a live site (`site-seo-audit`), the content of a page (`page-quality-review`), the queries (`gsc-regex`). Each also works on its own.
 
 | Skill&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | The question it answers | What you can ask |
 |-------|-------------|-------------|
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=rocket&color=0d87cd" align="absmiddle" /> [seo-deploy-check](skills/seo-deploy-check/SKILL.md) | Can search engines reach and index the pages after this deploy? | "Check this release before it goes live", "Add SEO tests to CI" |
+| <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=globe&color=0d87cd" align="absmiddle" /> [site-seo-audit](skills/site-seo-audit/SKILL.md) | What stops this live site from being found? | "Audit the SEO of example.com", "Why are these pages not indexed?" |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=star&color=0d87cd" align="absmiddle" /> [page-quality-review](skills/page-quality-review/SKILL.md) | Is the page good, trustworthy and what the searcher came for? | "Review the quality of this page", "What did our pages lose in the redesign?" |
 | <img alt="" height="24" style="height:24px" src="https://github.spoko.space/icon?name=chart-bar&color=0d87cd" align="absmiddle" /> [gsc-regex](skills/gsc-regex/SKILL.md) | What do people type to find the site? | "Give me a Search Console filter for questions in Polish" |
 
-For a full audit use the first two together. For a migration, in this order:
+For a full audit start with `site-seo-audit` and add `page-quality-review` for a few pages of each template. For a migration, in this order:
 
 1. **Before the switch:** save the old pages with `page-facts.mjs snapshot` (`page-quality-review`). Once the old site is gone, there is nothing left to compare with.
 2. **On staging, then on production:** test every redirect with `redirect-check.mjs` (`seo-deploy-check`), then run `page-facts.mjs compare` to see what the new pages lost: text, authors, dates, contact links, images. Both read the same `old,status,target` map.
-3. **After the launch:** follow the 30-day part of the migration checklist in `seo-deploy-check`.
+3. **After the launch:** follow the 30-day part of the migration checklist in `seo-deploy-check`, and crawl the new site with `site-audit.mjs --urls <old addresses>` (`site-seo-audit`).
 
-Install only these three with:
+Install only these four with:
 
 ```bash
-npx skills add spokospace/skills --global --skill seo-deploy-check --skill page-quality-review --skill gsc-regex
+npx skills add spokospace/skills --global --skill seo-deploy-check --skill site-seo-audit --skill page-quality-review --skill gsc-regex
 ```
 
-The scripts need Node 20 or newer. `page-facts.mjs` and `check-seo.mjs` also need `parse5` in the project you run them from (`npm i -D parse5`).
+The scripts need Node 20 or newer. `site-audit.mjs` needs nothing else; `page-facts.mjs` and `check-seo.mjs` also need `parse5` in the project you run them from (`npm i -D parse5`).
 
 ### Why filament-v5 exists
 

@@ -34,3 +34,6 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node --test "skills/**/*.test.mjs"
+
+      - name: Test Python scripts
+        run: python3 -m unittest discover -s skills/site-seo-audit/scripts -p "*_test.py"

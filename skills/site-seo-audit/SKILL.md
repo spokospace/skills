@@ -157,6 +157,4 @@ has to change.
 - [`ref/false-alarms.md`](ref/false-alarms.md): what is not a finding, and
   measuring mistakes to avoid
 - `scripts/site-audit.mjs`, `scripts/gsc-report.py`: both explain themselves in
-  their first lines. `scripts/lib/spokoseo.mjs` is generated from the free
-  [Uper SEO Auditor](https://uper.pl) browser extension, which checks single
-  pages after JavaScript has run.
+  their first lines.

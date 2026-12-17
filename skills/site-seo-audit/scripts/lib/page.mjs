@@ -2,7 +2,6 @@
 
 import { bareHost, isWebAddress, strictKey } from './fetch.mjs';
 import { parse } from './parse5.min.mjs';
-import { decodeHtmlBytes, parseLinkHeader } from './spokoseo.mjs';
 
 const NOT_TEXT = new Set(['script', 'style', 'noscript', 'template', 'svg']);
 const BLOCK = /^(address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|ol|option|p|pre|section|table|td|th|tr|ul)$/;
@@ -64,8 +63,41 @@ function readJsonLd(blocks) {
   return { items, errors, dangling: [...references].filter((id) => id.includes('#') && !defined.has(id)) };
 }
 
+/** A byte-order mark wins over the header, and the header over the <meta>. */
+export function decodeHtml(bytes, contentType) {
+  const start = bytes.toString('latin1', 0, 1024);
+  const marked = [['\xef\xbb\xbf', 'utf-8'], ['\xfe\xff', 'utf-16be'], ['\xff\xfe', 'utf-16le']].find(([mark]) => start.startsWith(mark))?.[1];
+  const labels = [marked, /charset\s*=\s*["']?([\w.:-]+)/i.exec(contentType ?? '')?.[1], /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(start)?.[1]];
+  for (const label of labels.filter(Boolean)) {
+    try {
+      return new TextDecoder(label).decode(bytes);
+    } catch { /* an unknown name: try the next one */ }
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * The entries of a Link header (RFC 8288). Parameters are read one after another, so a comma, a
+ * semicolon or a `<` inside quotes does not start the next one.
+ */
+export function parseLinkHeader(header) {
+  const entries = [];
+  const parameter = /\s*;\s*([^\s=;,]+)\s*(?:=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s;,]*)))?/y;
+  const target = /<([^>]*)>/g;
+  for (let match; (match = target.exec(header ?? ''));) {
+    const params = {};
+    parameter.lastIndex = target.lastIndex;
+    for (let found; (found = parameter.exec(header));) {
+      target.lastIndex = parameter.lastIndex;
+      params[found[1].toLowerCase()] ??= (found[2] ?? found[3] ?? '').replace(/\\(.)/g, '$1');
+    }
+    entries.push({ href: match[1].trim(), rel: (params.rel ?? '').toLowerCase().split(/\s+/), params });
+  }
+  return entries;
+}
+
 export function readPage(bytes, headers, url) {
-  return pageFacts(decodeHtmlBytes(bytes, headers.get('content-type')), url, headers);
+  return pageFacts(decodeHtml(bytes, headers.get('content-type')), url, headers);
 }
 
 export function pageFacts(html, url, headers = new Headers()) {
@@ -149,9 +181,9 @@ export function pageFacts(html, url, headers = new Headers()) {
     if (kind === 'hreflang') facts.hreflang.push({ lang, href: target });
     else if (!facts.canonicals.includes(target)) facts.canonicals.push(target);
   }
-  for (const { target: address, rel, params } of parseLinkHeader(headers.get('link'), url)) {
-    if (!address || params.anchor) continue; // anchor= speaks about another resource
-    const target = strictKey(address);
+  for (const { href, rel, params } of parseLinkHeader(headers.get('link'))) {
+    const target = strictKey(href, url);
+    if (!target || params.anchor) continue; // anchor= speaks about another resource
     if (rel.includes('canonical') && !facts.canonicals.includes(target)) facts.canonicals.push(target);
     if (rel.includes('alternate') && params.hreflang) facts.hreflang.push({ lang: params.hreflang, href: target });
   }

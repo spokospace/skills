@@ -8,9 +8,11 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { follow, parseSitemap, readSitemaps, strictKey } from './lib/fetch.mjs';
-import { pageFacts, saysNoindex } from './lib/page.mjs';
-import { clickDepth, findIssues, isAllowed, isHreflangCode, readRobots, templateOf } from './lib/rules.mjs';
+import { follow, parseRetryAfter, parseSitemap, readSitemaps, strictKey } from './lib/fetch.mjs';
+import { Pacer } from './lib/pacer.mjs';
+import { decodeHtml, pageFacts, parseLinkHeader, saysNoindex } from './lib/page.mjs';
+import { aiCrawlerAccess, isAllowed, readRobots } from './lib/robots.mjs';
+import { clickDepth, findIssues, isHreflangCode, templateOf } from './lib/rules.mjs';
 import { interleave, readPages } from './site-audit.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./site-audit.mjs', import.meta.url));
@@ -141,6 +143,48 @@ test('templateOf groups by folder, with the language in front', () => {
 
 test('interleave takes one URL of each template in turn', () => {
   assert.deepEqual(interleave(['https://e.com/p/1', 'https://e.com/p/2', 'https://e.com/b/1']), ['https://e.com/p/1', 'https://e.com/b/1', 'https://e.com/p/2']);
+});
+
+test('robots.txt: own group before *, longest rule, Allow on a tie, wildcards, comments', () => {
+  const robots = readRobots([
+    'User-agent: *', 'Disallow: /a # old', 'Allow: /a/open', 'Disallow: /*.pdf$', 'Disallow: /tie', 'Allow: /tie', '',
+    'User-agent: Googlebot', 'Crawl-delay: 5', 'user-agent: Bingbot', 'Disallow:', 'Disallow: /g?x=*&y',
+  ].join('\r\n'));
+  const may = (agent, path) => isAllowed(robots, agent, `https://e.com${path}`);
+  assert.deepEqual(['/a/x', '/a/open/1', '/f.pdf', '/f.pdf?v=1', '/tie', '/'].map((path) => may('other', path)), [false, true, false, true, true, true]);
+  for (const agent of ['googlebot', 'bingbot']) assert.deepEqual(['/a/x', '/g?x=1&y=2', '/g'].map((path) => may(agent, path)), [true, false, true]);
+  assert.equal(isAllowed(readRobots('User-agent: *\nDisallow: /\nUser-agent: googlebot'), 'googlebot', 'https://e.com/'), true, 'a group without rules');
+  assert.equal(isAllowed(readRobots('Disallow: /x'), 'any', 'https://e.com/x'), false);
+  assert.equal(isAllowed(readRobots('User-agent: *\nDisallow: /\nUser-agent: googlebot\nDisallow:'), 'googlebot', 'https://e.com/'), true);
+});
+
+test('AI crawlers: shut out by * or by name, closed in part, let in again', () => {
+  const { blocked, partly } = aiCrawlerAccess(readRobots('User-agent: *\nDisallow: /\nUser-agent: GPTBot\nDisallow: /private\nUser-agent: CCBot\nDisallow: /\nAllow: /\nUser-agent: ClaudeBot\nDisallow:'));
+  assert.deepEqual(partly, ['GPTBot']);
+  assert.ok(blocked.includes('PerplexityBot'));
+  assert.ok(!blocked.includes('CCBot') && !blocked.includes('ClaudeBot'));
+  assert.deepEqual(aiCrawlerAccess(readRobots('User-agent: *\nDisallow: /private')), { blocked: [], partly: [] });
+});
+
+test('the pacer slows down for a struggling server and recovers step by step', () => {
+  const pacer = new Pacer({ concurrency: 2, delay: 600 });
+  assert.equal(pacer.afterBatch({ isThrottled: true }), 1200);
+  assert.equal(pacer.concurrency, 1);
+  assert.equal(pacer.afterBatch({ isThrottled: true, retryAfterMs: 9000 }), 9000);
+  const calm = () => { for (let i = 0; i < 5; i++) pacer.afterBatch({ isThrottled: false }); return [pacer.delay, pacer.concurrency]; };
+  assert.deepEqual([calm(), calm(), calm(), calm()], [[1200, 1], [600, 1], [600, 2], [600, 2]]);
+  const slow = new Pacer({ concurrency: 1, delay: 60000 });
+  assert.equal(slow.afterBatch({ isThrottled: true }), 60000, 'never faster than the caller asked for');
+});
+
+test('Retry-After, the charset of a page and the Link header', () => {
+  const now = Date.parse('2026-01-01T00:00:00Z');
+  assert.deepEqual(['5', 'Thu, 01 Jan 2026 00:00:10 GMT', 'Wed, 31 Dec 2025 00:00:00 GMT', '-5', 'soon', null].map((value) => parseRetryAfter(value, now)), [5000, 10000, 0, 0, 0, 0]);
+  const polish = Buffer.from('<meta charset="iso-8859-2">\xb1', 'latin1');
+  assert.ok(decodeHtml(polish, 'text/html').endsWith('ą'));
+  assert.ok(decodeHtml(polish, 'text/html; charset=nonsense').endsWith('ą'));
+  assert.equal(decodeHtml(Buffer.from('\ufeffą'), 'text/html; charset=iso-8859-2'), 'ą');
+  assert.deepEqual(parseLinkHeader('</a>; title="x, <b>; rel=no"; rel="Canonical nofollow", </c>;rel=next').map(({ href, rel }) => [href, rel]), [['/a', ['canonical', 'nofollow']], ['/c', ['next']]]);
 });
 
 test('a robots.txt rule with Polish letters blocks the encoded address', () => {

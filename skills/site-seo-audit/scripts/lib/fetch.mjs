@@ -1,11 +1,11 @@
 // One request at a time: no redirect is followed here, so the crawl sees every hop with its real status.
 
-import { decodeSitemapBody, parseRetryAfter } from './spokoseo.mjs';
+import { gunzipSync } from 'node:zlib';
 
 export const USER_AGENT = 'site-seo-audit/1.0 (+https://github.com/spokospace/skills)';
 const REDIRECT = new Set([301, 302, 303, 307, 308]);
 const PAGE_CAP = 8 * 1024 * 1024; // a page above this is cut, not refused
-const SITEMAP_CAP = 60 * 1024 * 1024; // the protocol allows 50 MB
+const SITEMAP_CAP = 60 * 1024 * 1024; // the protocol allows 50 MB; also the cap after unpacking
 const MAX_RETRY_AFTER = 60_000; // one header must not stall the run
 // Pages a bot protection answers with instead of the site. The scripts alone prove nothing on a
 // normal page: the same protection adds them to pages it lets through.
@@ -40,6 +40,14 @@ async function readCapped(response, cap) {
     if (size > cap) break; // leaving the loop cancels the stream
   }
   return { body: Buffer.concat(chunks).subarray(0, cap), isCut: size > cap };
+}
+
+/** Retry-After holds seconds or a date; Date.parse would also make a date of "-5" or "1.5". */
+export function parseRetryAfter(value, now = Date.now()) {
+  const text = (value ?? '').trim();
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const at = /[a-z]/i.test(text) ? Date.parse(text) : NaN;
+  return Number.isNaN(at) ? 0 : Math.max(0, at - now);
 }
 
 /**
@@ -100,6 +108,16 @@ export async function follow(url, options) {
   }
 }
 
+/** Gzip is known by its first bytes: servers name .xml.gz files in many ways. */
+function decodeSitemap(body) {
+  const isGzip = body[0] === 0x1f && body[1] === 0x8b;
+  try {
+    return { content: new TextDecoder().decode(isGzip ? gunzipSync(body, { maxOutputLength: SITEMAP_CAP }) : body) };
+  } catch (error) {
+    return { error: error.code === 'ERR_BUFFER_TOO_LARGE' ? 'too large' : 'damaged gzip file' };
+  }
+}
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decodeXml = (value) => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>|&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (_, cdata, hex, decimal, name) => {
   if (cdata !== undefined) return cdata;
@@ -152,7 +170,7 @@ export async function readSitemaps(starts, options) {
       problems.push({ url, problem: 'unreadable', detail: answer.blocked ? 'bot protection' : answer.error ?? `HTTP ${answer.status}` });
       return;
     }
-    const { content, error } = answer.isCut ? { error: 'too large' } : await decodeSitemapBody(answer.body);
+    const { content, error } = answer.isCut ? { error: 'too large' } : decodeSitemap(answer.body);
     const { kind, entries, isUnclosed } = error ? {} : parseSitemap(content);
     if (!kind) {
       problems.push({ url, problem: 'unreadable', detail: error ?? 'not a sitemap' });

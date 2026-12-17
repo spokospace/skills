@@ -34,7 +34,9 @@ export function readRobots(text) {
     } else if (field === 'allow' || field === 'disallow') {
       isNaming = false;
       // An empty Disallow forbids nothing.
-      if (value) robots[`${field}Rules`].push(...agents.map((agent) => ({ agent, path: encodePath(value) })));
+      if (!value) continue;
+      const path = encodePath(value);
+      for (const agent of agents) robots[`${field}Rules`].push({ agent, path }); // no spread: a huge file overflows the stack
     } else if (field === 'sitemap' && value) robots.sitemaps.push(value);
   }
   return robots;
@@ -60,7 +62,7 @@ export function isAllowed(robots, agent, url) {
   if (!robots) return true;
   const { pathname, search } = new URL(strictKey(url));
   const { disallowed, allowed } = rulesFor(robots, agent);
-  const longest = (rules) => Math.max(-1, ...rules.filter((rule) => matches(rule, pathname + search)).map((rule) => rule.length));
+  const longest = (rules) => rules.reduce((length, rule) => (rule.length > length && matches(rule, pathname + search) ? rule.length : length), -1);
   return longest(allowed) >= longest(disallowed);
 }
 

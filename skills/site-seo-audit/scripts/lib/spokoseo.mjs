@@ -95,17 +95,6 @@ function parseLinkHeader(linkHeader, base) {
   return entries;
 }
 
-// utils.js:487
-function parseLinkHeaderCanonicals(linkHeader, base) {
-  const urls = [];
-  for (const e of parseLinkHeader(linkHeader, base)) {
-    // anchor= makes the link describe another resource, so it is not this page's canonical
-    if (!e.target || !e.rel.includes('canonical') || 'anchor' in e.params) continue;
-    if (!urls.some(u => normalizeCanonicalUrl(u) === normalizeCanonicalUrl(e.target))) urls.push(e.target);
-  }
-  return urls;
-}
-
 // utils.js:882
 function createCrawlPacer(config, isThrottled) {
   const base = config.delayBetweenBatches;
@@ -393,7 +382,6 @@ function sitemapTooLarge(cap, unpacked = false) {
 export {
   normalizeCanonicalUrl,
   parseLinkHeader,
-  parseLinkHeaderCanonicals,
   createCrawlPacer,
   getRetryDelay,
   parseRetryAfter,

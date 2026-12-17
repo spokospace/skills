@@ -1,7 +1,7 @@
 // Turns the crawled pages into findings. No network here: the same pages always give the same findings.
 
 import { bareHost, isWebAddress, strictKey, upperEscapes } from './fetch.mjs';
-import { isLikelyIntentionalOrphan, isTemporaryFailure, isValidLastmod, normalizeCanonicalUrl, robotsAllows } from './spokoseo.mjs';
+import { isLikelyIntentionalOrphan, isTemporaryFailure, isValidLastmod, normalizeCanonicalUrl, parseRobotsTxt, robotsAllows } from './spokoseo.mjs';
 
 export const SEVERITIES = ['blocker', 'fix', 'opportunity', 'confirm'];
 
@@ -9,8 +9,6 @@ export const SEVERITIES = ['blocker', 'fix', 'opportunity', 'confirm'];
 const RULES = {
   'robots-error': ['blocker', 'robots.txt fails, which pauses crawling of the site'],
   'home-not-indexable': ['blocker', 'The home page cannot be indexed'],
-  'sitemap-shrunk': ['blocker', 'The sitemap lost more than a fifth of its URLs since the previous audit'],
-  'became-noindex': ['blocker', 'Pages became noindex since the previous audit'],
   'search-page-lost': ['fix', 'Pages with impressions in Search Console that cannot be indexed now'],
   'second-host': ['fix', 'The site also answers under another address instead of redirecting'],
   'soft-404': ['fix', 'A missing page does not answer 404'],
@@ -18,7 +16,6 @@ const RULES = {
   'robots-html': ['fix', 'robots.txt answers with a web page'],
   'sitemap-file': ['fix', 'Sitemap files with a problem'],
   'sitemap-foreign': ['fix', 'Sitemap URLs on another host or protocol than the site'],
-  'became-broken': ['fix', 'Pages that worked in the previous audit now fail'],
   'listed-url-lost': ['fix', 'Addresses from the --urls list that no longer lead to a working page'],
   'sitemap-http-error': ['fix', 'Sitemap URLs that answer with an error'],
   'sitemap-redirect': ['fix', 'Sitemap URLs that redirect'],
@@ -51,7 +48,6 @@ const RULES = {
   'lastmod-wrong': ['opportunity', 'lastmod that is not a valid date or lies in the future'],
   'sitemap-tiny': ['confirm', 'The sitemap is almost empty: a failed build can look like this'],
   'lastmod-cluster': ['confirm', 'Many URLs share one lastmod: it may be the build time'],
-  'canonical-changed': ['confirm', 'The canonical changed since the previous audit'],
   'canonical-noindex': ['confirm', 'noindex together with a canonical to another page'],
   'lang-mismatch': ['confirm', '<html lang> differs from the hreflang code of the page'],
   'not-in-sitemap': ['confirm', 'Indexable pages that are linked but missing from the sitemap'],
@@ -85,8 +81,16 @@ export function templateOf(url) {
   return `${host}/${[...kept.map((segment) => (/^\d+$/.test(segment) ? '#' : segment)), '*'].join('/')}${query}`;
 }
 
+/** Only these lines form groups (RFC 9309): a Sitemap line between two User-agent lines must not split them. */
+const inGroupOrder = (text) => {
+  const lines = text.split(/\r\n?|\n/);
+  const isGroupLine = (line) => /^\s*(user-agent|allow|disallow)\s*:/i.test(line);
+  return [...lines.filter(isGroupLine), ...lines.filter((line) => !isGroupLine(line))].join('\n');
+};
+export const readRobots = (text) => normalizeRobots(parseRobotsTxt(inGroupOrder(text)));
+
 /** Percent-encodes the rule paths, so `Disallow: /zażółć` matches the encoded address. */
-export function normalizeRobots(robots) {
+function normalizeRobots(robots) {
   const encode = (rules) => rules.map((rule) => ({
     ...rule,
     path: upperEscapes(rule.path.replace(/[^\x21-\x7e]+/g, (part) => encodeURIComponent(part))),
@@ -135,13 +139,12 @@ export function countTemplates(urls) {
  * @param {object|null} audit.robots parsed robots.txt, normalised
  * @param {string} audit.home
  * @param {boolean} audit.complete every known address was read, so "nothing links here" can be said
- * @param {object} [audit.previous] { pages, sitemapSize }
  * @param {Map<string, {clicks: number, impressions: number}>} [audit.search]
  * @param {string[]} [audit.listed] old addresses that have to lead somewhere
  * @param {Map<string, object[]>} [audit.found] findings of the checks outside the crawl, by rule
  * @param {Date} [audit.now]
  */
-export function findIssues({ pages, sitemap, robots, home, complete, previous, search = new Map(), listed = [], found = new Map(), now = new Date() }) {
+export function findIssues({ pages, sitemap, robots, home, complete, search = new Map(), listed = [], found = new Map(), now = new Date() }) {
   const add = (rule, url, detail) => push(found, rule, { url, detail });
   const all = [...pages.values()].filter((page) => !page.blocked);
   // Pages of another domain are read only as targets of hreflang, canonicals and redirects.
@@ -232,7 +235,7 @@ export function findIssues({ pages, sitemap, robots, home, complete, previous, s
     if (page.jsonLdDangling.length) add('jsonld-dangling', url, page.jsonLdDangling.slice(0, 3).join(', '));
     for (const { type, fields } of page.jsonLd) {
       for (const name of type) {
-        const missing = (REQUIRED[name] ?? []).map((field) => [field].flat()).filter((options) => !options.some((option) => fields.includes(option)));
+        const missing = (Object.hasOwn(REQUIRED, name) ? REQUIRED[name] : []).map((field) => [field].flat()).filter((options) => !options.some((option) => fields.includes(option)));
         if (missing.length) add('jsonld-fields', url, `${name}: ${missing.map((options) => options.join(' or ')).join(', ')}`);
       }
     }
@@ -307,17 +310,7 @@ export function findIssues({ pages, sitemap, robots, home, complete, previous, s
     }
   }
 
-  // --- Against the previous audit, Search Console and a list of old addresses
-  if (previous) {
-    if (previous.sitemapSize >= 10 && sitemap.size < previous.sitemapSize * 0.8) add('sitemap-shrunk', home, `${previous.sitemapSize} URLs before, ${sitemap.size} now`);
-    for (const before of previous.pages.values()) {
-      const page = pages.get(before.url);
-      if (!isLoaded(before) || isUnknown(page)) continue;
-      if (!page.location && !isLoaded(page)) add('became-broken', page.url, statusOf(page));
-      else if (page.noindex && !before.noindex) add('became-noindex', page.url);
-      else if (isLoaded(page) && page.canonicals.join() !== before.canonicals.join()) add('canonical-changed', page.url, `${before.canonicals.join(', ') || 'none'} -> ${page.canonicals.join(', ') || 'none'}`);
-    }
-  }
+  // --- Against Search Console and a list of old addresses
   /**
    * A redirect to a working page or to another site passes its place on, and so does a variant
    * (?utm_source=, slash) that names the clean address as canonical. Only dead ends count.
@@ -364,15 +357,18 @@ function summarise(rule, items, { totals, home, search }) {
 
 /** Clicks from the home page: { 1: 24, 2: 310, ... }, and the pages no path leads to. */
 export function clickDepth(pages, home) {
-  const depth = new Map([[home, 0]]);
-  const queue = [home];
-  for (const url of queue) { // grows while it is read
-    const page = pages.get(url);
-    for (const next of page?.location ? [page.location] : [...(page?.bodyLinks ?? []), ...(page?.menuLinks ?? [])]) {
-      if (depth.has(next) || !pages.has(next)) continue;
-      depth.set(next, depth.get(url) + (page.location ? 0 : 1)); // a redirect is not a click
-      queue.push(next);
+  const depth = new Map();
+  let level = [home];
+  for (let clicks = 0; level.length; clicks++) {
+    const next = [];
+    for (const url of level) { // grows while it is read: a redirect is not a click
+      const page = pages.get(url);
+      if (!page || depth.has(url)) continue;
+      depth.set(url, clicks);
+      if (page.location) level.push(page.location);
+      for (const links of [page.bodyLinks, page.menuLinks]) for (const link of links ?? []) if (!depth.has(link)) next.push(link);
     }
+    level = next;
   }
   const counts = {};
   for (const page of pages.values()) {

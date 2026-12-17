@@ -7,7 +7,6 @@
 //   --limit <n|all>     pages to fetch, default 500. A large sitemap is sampled across its templates.
 //   --out <dir>         a new folder for the results, default seo-audit/<host>/<date-time>
 //   --resume <dir>      fetch only what is missing and evaluate again; raise --limit to read more
-//   --previous <dir>    compare with an earlier audit: lost pages, new noindex, a shrunken sitemap
 //   --search <file>     Search Console pages (gsc-report.py pages): findings on pages with clicks first
 //   --urls <file>       old addresses, one per line or first CSV column, that must still lead somewhere;
 //                       these and the --search pages are read on top of the limit
@@ -33,8 +32,8 @@ import { parseArgs as parseCommand } from 'node:util';
 
 import { bareHost, follow, isWebAddress, readSitemaps, request, strictKey, USER_AGENT } from './lib/fetch.mjs';
 import { isAsset, readPage } from './lib/page.mjs';
-import { clickDepth, countTemplates, findIssues, isAllowed, isLoaded, isTemporary, isUnknown, normalizeRobots, push, SEVERITIES, templateOf } from './lib/rules.mjs';
-import { AI_CRAWLERS, classifyAICrawlers, createCrawlPacer, getRetryDelay, parseRobotsTxt } from './lib/spokoseo.mjs';
+import { clickDepth, countTemplates, findIssues, isAllowed, isLoaded, isTemporary, isUnknown, push, readRobots, SEVERITIES, templateOf } from './lib/rules.mjs';
+import { AI_CRAWLERS, classifyAICrawlers, createCrawlPacer, getRetryDelay } from './lib/spokoseo.mjs';
 
 const SITEMAP_PATHS = ['/sitemap-index.xml', '/sitemap_index.xml', '/sitemap.xml', '/wp-sitemap.xml'];
 const SITEMAP_SHARE = 0.8; // of a limited crawl; the rest goes to links and targets
@@ -53,7 +52,7 @@ const note = (message) => console.error(`[site-audit] ${message}`);
 
 function usage(message) {
   note(message);
-  console.error('usage: node site-audit.mjs <url> [--limit n|all] [--out dir] [--previous dir] [--search file] [--urls file] [--host origin] [--concurrency n] [--delay ms] [--timeout ms] [--user-agent s] [--ignore-robots] | --resume <dir>');
+  console.error('usage: node site-audit.mjs <url> [--limit n|all] [--out dir] [--search file] [--urls file] [--host origin] [--concurrency n] [--delay ms] [--timeout ms] [--user-agent s] [--ignore-robots] | --resume <dir>');
   process.exit(2);
 }
 
@@ -65,7 +64,7 @@ function parseArgs(args) {
       args,
       allowPositionals: true,
       options: {
-        limit: text, out: text, resume: text, previous: text, search: text, urls: text, concurrency: text, delay: text, timeout: text,
+        limit: text, out: text, resume: text, search: text, urls: text, concurrency: text, delay: text, timeout: text,
         'user-agent': text, host: { type: 'string', multiple: true }, 'ignore-robots': { type: 'boolean' },
       },
     });
@@ -123,8 +122,7 @@ class Store {
     this.ids = new Map();
   }
 
-  /** @param {(page: object) => object} [keep] only the fields the caller needs */
-  async load(keep = (page) => page) {
+  async load() {
     if (!existsSync(this.file)) return this;
     const text = await readFile(this.file, 'utf8');
     for (const line of text.split('\n')) {
@@ -132,7 +130,7 @@ class Store {
       try { record = JSON.parse(line); } catch { continue; } // the last line of a killed run
       if (record.urls) record.urls.forEach((url, i) => { this.urls[record.from + i] = url; });
       else if (record.blocked) this.pages.delete(record.url); // a resumed run asks again
-      else this.pages.set(record.url, keep(this.withLinks(record)));
+      else this.pages.set(record.url, this.withLinks(record));
     }
     this.urls.forEach((url, id) => this.ids.set(url, id));
     if (text && !text.endsWith('\n')) await appendFile(this.file, '\n'); // keep the broken line apart from the next one
@@ -164,7 +162,7 @@ class Store {
 export const readPages = async (dir) => [...(await new Store(dir).load()).pages.values()];
 
 async function readOne(url, http) {
-  const { headers, body, ...answer } = await request(url, { ...http, wantBody: (head) => /html/i.test(head.get('content-type') ?? 'html') });
+  const { headers, body, isCut, ...answer } = await request(url, { ...http, wantBody: (head) => /html/i.test(head.get('content-type') ?? 'html') });
   const record = { url, ...answer };
   if (!isLoaded(record)) return record;
   const facts = readPage(body ?? Buffer.alloc(0), headers, url);
@@ -176,9 +174,8 @@ async function readOne(url, http) {
 /**
  * Fetches everything that is known and may be fetched, politely, until the limit.
  * @param {string[]} audit.asked addresses the caller named: read first and on top of the limit
- * @param {string[]} audit.known addresses of an earlier audit: read when there is room
  */
-async function crawl({ site, store, http, options, asked, known }) {
+async function crawl({ site, store, http, options, asked }) {
   const { home, sitemap, robots } = site;
   const { pages } = store;
   const isOurs = (url) => bareHost(url) === bareHost(home);
@@ -189,7 +186,12 @@ async function crawl({ site, store, http, options, asked, known }) {
   const capped = new Set();
   let limit = Math.max(options.limit, pages.size);
   const enqueue = (queue, url) => {
-    if (queued.has(url)) return;
+    if (queued.has(url)) {
+      // What an asked address redirects to is asked for too, even when it already waits in line.
+      const line = queue === 'asked' && [queues.sitemap, queues.target, queues.link].find((urls) => urls.includes(url));
+      if (!line) return;
+      line.splice(line.indexOf(url), 1);
+    }
     queued.add(url);
     if (!isWebAddress(url) || pages.has(url) || !mayFetch(url)) return;
     if (queue === 'link') {
@@ -225,7 +227,6 @@ async function crawl({ site, store, http, options, asked, known }) {
   for (const url of interleave([...sitemap.keys()].filter(isOurs))) enqueue('sitemap', url);
   for (const { alternates } of sitemap.values()) for (const { href } of alternates) enqueue('target', strictKey(href));
   for (const page of [...pages.values()]) discover(page);
-  for (const url of known) enqueue('link', url);
 
   const left = () => Object.values(queues).reduce((sum, queue) => sum + queue.length, 0);
   const take = () => {
@@ -243,9 +244,9 @@ async function crawl({ site, store, http, options, asked, known }) {
     for (const record of records) {
       if (!isOurs(record.url)) continue;
       if (record.blocked || [401, 403].includes(record.status)) wall.push(record);
-      else wall = [];
+      else if (!isStopped) wall = []; // a late success in the same batch does not take the wall away
+      isStopped ||= wall.filter((item) => item.blocked).length >= BLOCKED_IN_A_ROW || wall.length >= REFUSED_IN_A_ROW;
     }
-    isStopped = wall.filter((record) => record.blocked).length >= BLOCKED_IN_A_ROW || wall.length >= REFUSED_IN_A_ROW;
     // Ten plain refusals in a row are no statement about ten pages.
     if (isStopped) await store.save(wall.filter((record) => !record.blocked).map((record) => ({ ...record, blocked: true })));
   };
@@ -285,6 +286,8 @@ async function crawl({ site, store, http, options, asked, known }) {
       const record = await readOne(page.url, { ...http, timeout: http.timeout * 2 });
       await store.save([record]);
       discover(record);
+      await watch([record]);
+      if (isStopped) return;
       failedInARow = isTemporary(record) ? failedInARow + 1 : 0;
     }
   };
@@ -374,7 +377,7 @@ async function openSite(start, http) {
   const answer = await follow(`${origin}/robots.txt`, http);
   const text = answer.body?.toString('utf8').replace(/^﻿/, '').replace(/\r\n?/g, '\n') ?? '';
   const isHtml = /^\s*<(!doctype|html)/i.test(text);
-  const rules = answer.status === 200 && !isHtml ? normalizeRobots(parseRobotsTxt(text)) : null;
+  const rules = answer.status === 200 && !isHtml ? readRobots(text) : null;
   let starts = isSitemap ? [start] : (rules?.sitemaps ?? []).map((url) => strictKey(url, origin)).filter(Boolean);
   for (const path of starts.length ? [] : SITEMAP_PATHS) {
     const probe = await follow(origin + path, { ...http, wantBody: () => false });
@@ -412,14 +415,8 @@ async function readSearch(file) {
   return search;
 }
 
-async function readPrevious(dir) {
-  const saved = JSON.parse(await readInput(join(dir, 'site.json')));
-  const keep = ({ url, status, location, noindex, canonicals }) => ({ url, status, location, noindex, canonicals });
-  return { pages: (await new Store(dir).load(keep)).pages, sitemapSize: saved.sitemap.length };
-}
-
 function print({ findings, summary }, dir) {
-  console.log(`${summary.home}: ${summary.pages} addresses read, ${summary.sitemapSize} in the sitemap${summary.complete ? '' : `; PARTIAL, at least ${summary.left} not read: no orphan check`}`);
+  console.log(`${summary.home}: ${summary.pages} addresses read, ${summary.sitemapSize} in the sitemap${summary.complete ? '' : `; PARTIAL${summary.left ? `, at least ${summary.left} not read` : ''}: no orphan check`}`);
   console.log(`clicks from the home page: ${Object.entries(summary.clickDepth).map(([depth, count]) => `${depth}: ${count}`).join(', ')}`);
   for (const severity of SEVERITIES) {
     const group = findings.filter((item) => item.severity === severity);
@@ -441,7 +438,6 @@ async function main() {
   const http = { timeout: options.timeout, userAgent: options.userAgent };
   const search = options.search ? await readSearch(options.search) : undefined;
   const listed = options.urls ? await readList(options.urls) : [];
-  const previous = options.previous ? await readPrevious(options.previous) : undefined;
 
   let site;
   let dir = options.resume;
@@ -463,18 +459,17 @@ async function main() {
   const isOurs = (url) => bareHost(url) === bareHost(site.home);
   // Search Console properties of a domain also list its subdomains: those are sites of their own.
   const asked = [...listed, ...[...(search?.keys() ?? [])].filter(isOurs)];
-  const known = [...(previous?.pages.values() ?? [])].filter((page) => isLoaded(page) && isOurs(page.url)).map((page) => page.url);
-  const { left, isStopped, capped } = await crawl({ site, store, http, options, asked, known });
+  const { left, isStopped, capped } = await crawl({ site, store, http, options, asked });
   const { pages } = store;
   const own = [...pages.values()].filter((page) => isOurs(page.url));
   const read = own.filter((page) => !isUnknown(page)).length / (own.length || 1);
-  const complete = !left && read > 0.98;
+  const complete = !left && !capped.length && read > 0.98;
 
   const found = new Map();
   const add = (rule, url, detail) => push(found, rule, { url, detail });
   checkFiles(site, add);
   if (own.length && !isStopped) await checkSite({ home: site.home, pages, http, hosts: options.host, add });
-  const findings = findIssues({ ...site, pages, complete, previous, search, listed, found });
+  const findings = findIssues({ ...site, pages, complete, search, listed, found });
 
   const crawlers = site.robots && classifyAICrawlers(site.robots, AI_CRAWLERS.filter((crawler) => !crawler.legacy));
   const names = (group) => group.map((crawler) => crawler.name);

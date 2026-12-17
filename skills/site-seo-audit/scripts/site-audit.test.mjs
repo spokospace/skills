@@ -10,8 +10,7 @@ import { gzipSync } from 'node:zlib';
 
 import { follow, parseSitemap, readSitemaps, strictKey } from './lib/fetch.mjs';
 import { pageFacts, saysNoindex } from './lib/page.mjs';
-import { clickDepth, findIssues, isAllowed, isHreflangCode, normalizeRobots, templateOf } from './lib/rules.mjs';
-import { parseRobotsTxt } from './lib/spokoseo.mjs';
+import { clickDepth, findIssues, isAllowed, isHreflangCode, readRobots, templateOf } from './lib/rules.mjs';
 import { interleave, readPages } from './site-audit.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./site-audit.mjs', import.meta.url));
@@ -145,7 +144,7 @@ test('interleave takes one URL of each template in turn', () => {
 });
 
 test('a robots.txt rule with Polish letters blocks the encoded address', () => {
-  const robots = normalizeRobots(parseRobotsTxt('User-agent: *\nDisallow: /zażółć\nDisallow: /%c4%85'));
+  const robots = readRobots('User-agent: *\nDisallow: /zażółć\nDisallow: /%c4%85');
   assert.equal(isAllowed(robots, 'googlebot', 'https://e.com/zażółć/1'), false);
   assert.equal(isAllowed(robots, 'googlebot', 'https://e.com/ą'), false);
   assert.equal(isAllowed(robots, 'googlebot', 'https://e.com/inne'), true);
@@ -228,12 +227,6 @@ test('lastmod: a shared second is suspicious, a wrong date is a finding', () => 
   assert.equal(found['lastmod-wrong'].count, 2);
 });
 
-test('the previous audit reveals new noindex, a broken page and a shrunken sitemap', () => {
-  const before = { sitemapSize: 1800, pages: new Map([page('/'), page('/a'), page('/b')].map((item) => [item.url, item])) };
-  const found = issues([page('/', { bodyLinks: [`${HOME}a`, `${HOME}b`] }), page('/a', { noindex: true }), { url: `${HOME}b`, status: 404 }], { previous: before, sitemap: ['/', '/a'] });
-  assert.ok(found['became-noindex'] && found['became-broken'] && found['sitemap-shrunk']);
-});
-
 test('Search Console: a lost page is a blocker, a redirect to a working page is not; clicks set the order', () => {
   const pages = [page('/', { bodyLinks: [`${HOME}a`, `${HOME}b`] }), page('/a', { description: '' }), page('/b', { description: '' }), { url: `${HOME}moved`, status: 301, location: `${HOME}a` }, { url: `${HOME}gone`, status: 404 }];
   const search = new Map([[`${HOME}b`, { clicks: 9, impressions: 90 }], [`${HOME}moved`, { clicks: 5, impressions: 50 }], [`${HOME}gone`, { clicks: 3, impressions: 30 }]]);
@@ -301,6 +294,21 @@ test('a text sitemap is a sitemap', () => {
   assert.deepEqual(parseSitemap('https://e.com/a\nhttps://e.com/b\n').entries.map((entry) => entry.loc), ['https://e.com/a', 'https://e.com/b']);
 });
 
+test('cases from the review: base, header canonicals, robots groups, JSON-LD names, cut sitemaps, clicks', () => {
+  const first = pageFacts('<base href="/docs/"><base href="/old/"><main><a href="intro">i</a></main>', HOME);
+  assert.deepEqual(first.bodyLinks, [`${HOME}docs/intro`]);
+  const link = new Headers({ link: '</item>; rel="canonical", </item/>; rel="canonical", </x>; rel="canonical"; anchor="/y"' });
+  assert.deepEqual(pageFacts('', HOME, link).canonicals, [`${HOME}item`, `${HOME}item/`]);
+  const robots = readRobots('User-agent: site-seo-audit\nSitemap: https://e.com/s.xml\nUser-agent: Googlebot\nDisallow: /private');
+  assert.equal(isAllowed(robots, 'site-seo-audit', `${HOME}private`), false);
+  assert.deepEqual(robots.sitemaps, ['https://e.com/s.xml']);
+  assert.deepEqual(issues([page('/', { jsonLd: [{ type: ['constructor'], fields: [] }] })]), {});
+  assert.equal(parseSitemap('<urlset><url><loc>https://e.com/a</loc></url><url><loc>').isUnclosed, true);
+  assert.equal(parseSitemap('<urlset><url><loc>https://e.com/a</loc></url></urlset>').isUnclosed, false);
+  const pages = [page('/', { bodyLinks: [`${HOME}a`, `${HOME}old`] }), page('/a', { bodyLinks: [`${HOME}item`] }), { url: `${HOME}old`, status: 301, location: `${HOME}item` }, page('/item')];
+  assert.deepEqual(clickDepth(new Map(pages.map((item) => [item.url, item])), HOME), { 0: 1, 1: 2 });
+});
+
 // --- the whole script
 
 test('crawls sitemap and links, writes every URL, and evaluates a finished run again', async (t) => {
@@ -328,7 +336,7 @@ test('crawls sitemap and links, writes every URL, and evaluates a finished run a
 
   assert.match((await run(origin, '--out', dir)).out, /already holds a run/);
   const before = hits.filter((path) => path === '/a/').length;
-  const again = await run('--resume', dir, '--previous', dir);
+  const again = await run('--resume', dir);
   assert.equal(again.code, 1, again.out);
   assert.deepEqual(Object.keys(rulesOf(await audit(dir))).sort(), Object.keys(rules).sort());
   assert.ok(hits.filter((path) => path === '/a/').length <= before + 2, 'a finished crawl is not fetched again');
@@ -409,6 +417,38 @@ test('plain 403 on everything is a wall, not twenty broken pages', async (t) => 
   assert.equal(rulesOf(await audit(dir))['sitemap-http-error'], undefined);
 });
 
+test('a success at the end of the batch does not hide ten refusals', async (t) => {
+  const paths = Array.from({ length: 12 }, (_, i) => `/p/${i}`);
+  const routes = { '/': html({ title: 'Home', canonical: 'ORIGIN/' }), '/sitemap.xml': urlset('/', ...paths) };
+  for (const [i, path] of paths.entries()) routes[path] = i < 10 ? { status: 403, body: 'Forbidden' } : html({ title: path, canonical: `ORIGIN${path}` });
+  const { origin } = await serve(t, routes);
+  assert.equal((await run(origin, '--out', join(temp, 'late-success'), '--delay', '0')).code, 2);
+});
+
+test('a protection that appears only on retry stops the audit', async (t) => {
+  const asked = {};
+  const paths = Array.from({ length: 6 }, (_, i) => `/p/${i}`);
+  const routes = { '/': html({ title: 'Home', canonical: 'ORIGIN/' }), '/sitemap.xml': urlset('/', ...paths) };
+  for (const path of paths) routes[path] = () => ((asked[path] = (asked[path] ?? 0) + 1) === 1 ? { status: 503, body: 'busy' } : { status: 403, body: '<title>Just a moment...</title>' });
+  const { origin } = await serve(t, routes);
+  const { code, out } = await run(origin, '--out', join(temp, 'retry-wall'), '--delay', '0');
+  assert.equal(code, 2, out);
+  assert.match(out, /before the crawl was stopped/);
+});
+
+test('an asked address that redirects into the queue is followed beyond the limit', async (t) => {
+  const { origin } = await serve(t, {
+    '/': html({ title: 'Home', canonical: 'ORIGIN/' }), '/sitemap.xml': urlset('/', '/a', '/b'),
+    '/a': html({ title: 'A', canonical: 'ORIGIN/a' }), '/b': html({ title: 'B', canonical: 'ORIGIN/b' }), '/was-b': { status: 301, headers: { location: '/b' } },
+  });
+  const dir = join(temp, 'asked');
+  await run(origin, '--out', dir, '--delay', '0', '--limit', '1');
+  const list = join(temp, 'asked.txt');
+  await writeFile(list, `${origin}/was-b\n`);
+  await run('--resume', dir, '--urls', list, '--delay', '0');
+  assert.deepEqual((await readPages(dir)).map((item) => item.url).sort(), [`${origin}/`, `${origin}/b`, `${origin}/was-b`]);
+});
+
 test('a page with the script of a bot protection is a page', async (t) => {
   const { origin } = await serve(t, { '/': html({ title: 'Home', canonical: 'ORIGIN/', head: '<script src="/_Incapsula_Resource?x"></script>' }) });
   assert.equal((await run(origin, '--out', join(temp, 'incapsula'), '--delay', '0')).code, 1);
@@ -447,7 +487,7 @@ test('an endless calendar ends, and is named', async (t) => {
   assert.match(out, /Endless addresses/);
 });
 
-test('resume: a broken last line costs nothing, --urls is read on top of the limit, a removed page is missed', async (t) => {
+test('resume: a broken last line costs nothing, --urls is read on top of the limit', async (t) => {
   const routes = {
     '/sitemap.xml': urlset('/', '/a', '/old'),
     '/': html({ title: 'Home', canonical: 'ORIGIN/', body: '<nav><a href="/old">o</a></nav>', main: '<a href="/a">a</a>' }),
@@ -466,14 +506,6 @@ test('resume: a broken last line costs nothing, --urls is read on top of the lim
   const pages = await readPages(dir);
   assert.deepEqual(pages.find((item) => item.url === `${origin}/a`).menuLinks, [`${origin}/old`]);
   assert.equal(pages.length, 4);
-
-  delete routes['/old'];
-  routes['/sitemap.xml'] = urlset('/', '/a');
-  routes['/'] = html({ title: 'Home', canonical: 'ORIGIN/', main: '<a href="/a">a</a>' });
-  routes['/a'] = html({ title: 'A', canonical: 'ORIGIN/a' });
-  const next = join(temp, 'next');
-  await run(origin, '--out', next, '--delay', '0', '--previous', dir);
-  assert.deepEqual(rulesOf(await audit(next))['became-broken'].items.map((item) => item.url), [`${origin}/old`]);
 });
 
 test('a sitemap start uses the page the site really opens on', async (t) => {

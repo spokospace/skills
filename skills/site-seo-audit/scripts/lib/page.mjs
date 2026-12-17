@@ -2,7 +2,7 @@
 
 import { bareHost, isWebAddress, strictKey } from './fetch.mjs';
 import { parse } from './parse5.min.mjs';
-import { decodeHtmlBytes, parseLinkHeader, parseLinkHeaderCanonicals } from './spokoseo.mjs';
+import { decodeHtmlBytes, parseLinkHeader } from './spokoseo.mjs';
 
 const NOT_TEXT = new Set(['script', 'style', 'noscript', 'template', 'svg']);
 const BLOCK = /^(address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|ol|option|p|pre|section|table|td|th|tr|ul)$/;
@@ -75,7 +75,7 @@ export function pageFacts(html, url, headers = new Headers()) {
   const mainText = [];
   const bodyText = [];
   const relative = [];
-  let base = url;
+  let base; // the first <base href> counts
   let hasMain = false;
   let scripts = 0;
   const firstImage = {}; // in <main> and in the whole content: lazy, and near the top?
@@ -91,7 +91,7 @@ export function pageFacts(html, url, headers = new Headers()) {
   const readElement = (node, context) => {
     const tag = node.tagName;
     if (tag === 'html') facts.lang = (attr(node, 'lang') ?? '').trim();
-    else if (tag === 'base' && attr(node, 'href')) base = strictKey(attr(node, 'href'), url) ?? url;
+    else if (tag === 'base' && attr(node, 'href')) base ??= strictKey(attr(node, 'href'), url) ?? url;
     else if (tag === 'title' && !context.svg) facts.title ??= squash(textOf(node));
     else if (tag === 'meta') {
       const name = (attr(node, 'name') ?? attr(node, 'property') ?? '').trim().toLowerCase();
@@ -143,17 +143,17 @@ export function pageFacts(html, url, headers = new Headers()) {
   }
 
   // <base> may follow the first link, so addresses are resolved at the end.
+  base ??= url;
   for (const [kind, href, lang] of relative) {
     const target = strictKey(href, base) ?? href;
     if (kind === 'hreflang') facts.hreflang.push({ lang, href: target });
     else if (!facts.canonicals.includes(target)) facts.canonicals.push(target);
   }
-  for (const canonical of parseLinkHeaderCanonicals(headers.get('link'), url)) {
-    const target = strictKey(canonical, url);
-    if (target && !facts.canonicals.includes(target)) facts.canonicals.push(target);
-  }
-  for (const { target, rel, params } of parseLinkHeader(headers.get('link'), url)) {
-    if (rel.includes('alternate') && params.hreflang && !params.anchor) facts.hreflang.push({ lang: params.hreflang, href: strictKey(target) ?? target });
+  for (const { target: address, rel, params } of parseLinkHeader(headers.get('link'), url)) {
+    if (!address || params.anchor) continue; // anchor= speaks about another resource
+    const target = strictKey(address);
+    if (rel.includes('canonical') && !facts.canonicals.includes(target)) facts.canonicals.push(target);
+    if (rel.includes('alternate') && params.hreflang) facts.hreflang.push({ lang: params.hreflang, href: target });
   }
   const header = headers.get('x-robots-tag');
   if (header) facts.robots.push({ from: 'X-Robots-Tag', value: header });

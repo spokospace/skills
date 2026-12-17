@@ -64,6 +64,11 @@ class GscReport(unittest.TestCase):
         result, failed = gsc.inspect(session, "p", ["a", "b", "c"], pause=0)
         self.assertEqual((len(result), failed), (2, 1))
 
+    def test_one_foreign_url_does_not_stop_the_run(self):
+        session = Session(Answer({}, 403), Answer({}), Answer({}, 403), Answer({}))
+        result, failed = gsc.inspect(session, "p", ["x", "a", "y", "b"], pause=0)
+        self.assertEqual((len(result), failed), (2, 2))
+
     def test_no_access_exits_with_2(self):
         with self.assertRaises(SystemExit) as caught:
             gsc.inspect(Session(Answer({"error": {"message": "no"}}, 403)), "p", ["a"], pause=0)

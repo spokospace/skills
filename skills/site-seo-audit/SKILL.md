@@ -1,6 +1,6 @@
 ---
 name: site-seo-audit
-description: "SEO audit of a whole live website: crawls the sitemap and internal links, then reports what search engines stumble over, with evidence and priorities. Use when asked to audit a site's SEO, run a full or technical SEO audit, find out why pages are not indexed or traffic dropped, check canonicals, hreflang, noindex, duplicates, orphan pages, broken internal links, sitemap or robots.txt across a site, compare with an earlier audit, or check which pages with Search Console clicks are now broken. Also: 'audyt SEO strony', 'sprawdź SEO całej witryny', 'dlaczego Google nie indeksuje'. Covers what a crawl cannot see too: bot protection that blocks Google, copies on other hosts, index status, JavaScript-only content. Bundled crawler needs only Node; optional Python script reads Search Console. Not for one release, build or migration (seo-deploy-check), judging the content of pages (page-quality-review), Core Web Vitals, accessibility, keyword research or link building."
+description: "SEO audit of a whole live website: crawls the sitemap and internal links, then reports what search engines stumble over, with evidence and priorities. Use when asked to audit a site's SEO, run a full or technical SEO audit, find out why pages are not indexed or traffic dropped, check canonicals, hreflang, noindex, duplicates, orphan pages, broken internal links, sitemap or robots.txt across a site, or check which pages with Search Console clicks are now broken. Also: 'audyt SEO strony', 'sprawdź SEO całej witryny', 'dlaczego Google nie indeksuje'. Covers what a crawl cannot see too: bot protection that blocks Google, copies on other hosts, index status, JavaScript-only content. Bundled crawler needs only Node; optional Python script reads Search Console. Not for one release, build or migration (seo-deploy-check), judging the content of pages (page-quality-review), Core Web Vitals, accessibility, keyword research or link building."
 license: MIT
 ---
 
@@ -40,8 +40,8 @@ and write the report.
 Find out, from the repository or by asking: which address is the real one, which
 languages and other hosts exist (`www`, staging, `*.pages.dev`), how many pages
 there should be, whether Search Console can be read, which market matters, and
-what the owner is worried about. Look for an earlier audit and its folder:
-comparing with it is worth more than any single rule.
+what the owner is worried about. Look for the report of an earlier audit (step 7)
+and read it first: its owner decisions still hold.
 
 ### 2. Crawl
 
@@ -58,13 +58,12 @@ node "<this skill>/scripts/site-audit.mjs" https://example.com
 | First look, or a large site | nothing: 500 pages, sampled from every template |
 | The real audit | `--limit all`. It prints an estimate; above a few minutes run it in the background |
 | It was interrupted | `--resume <folder>` instead of the address |
-| There is an earlier audit | `--previous <folder>` |
 | Search Console is available | `--search pages.json` (step 4) |
 | Old addresses are known (an export, an old sitemap, a redirect map) | `--urls old.csv` |
 | The site is built on a platform with its own address | `--host https://example.pages.dev` |
 
-`--resume` fetches only what is missing, so `--search`, `--previous` and
-`--urls` can be added later without a second crawl. Raise `--limit` to read more.
+`--resume` fetches only what is missing, so `--search` and `--urls` can be added
+later without a second crawl. Raise `--limit` to read more.
 
 The screen shows three examples per finding; `audit.json` has every URL and
 `pages.jsonl` the facts of each page. Query them with a short script that imports
@@ -124,7 +123,11 @@ what touches three forgotten pages.
 
 ### 7. Report
 
-In the language of the owner, in this order:
+Write it to a Markdown file in the project, so that the next session and the next
+audit can read it: `context/seo-audit-<host>-<date>.md`, or the folder where the
+project already keeps such notes. The crawl folder is raw data and stays out of
+commits; so does the report when the repository is public. In the language of
+the owner, in this order:
 
 1. **Summary**: three to five sentences. How many pages were read out of how
    many, the state of the site, the one thing to do first.
@@ -134,9 +137,16 @@ In the language of the owner, in this order:
 3. **Fine as it is**: what was checked and is right, and tool warnings you
    rejected, with the reason. It keeps the next audit from "fixing" them.
 4. **Not checked**, and what access would be needed.
-5. **Next audit**: the folder to compare with, and when to repeat it.
+5. **Numbers for the next audit**: date, pages read, URLs in the sitemap, pages
+   per template, pages with noindex, count per finding, clicks if known.
 
-After the fixes are live, run the crawl again with `--previous`. A check that
+When there is an earlier report, compare by reading both, not with a script: say
+which old findings are fixed, which remain and which are new, and explain every
+number that moved by more than the site itself did. A sitemap that lost a fifth
+of its URLs or a template that became noindex comes first. Differences in what
+was read (limit, date, rules) are not changes of the site.
+
+After the fixes are live, audit again. A check that
 would also have passed before the fix proves nothing: name the exact value that
 has to change.
 

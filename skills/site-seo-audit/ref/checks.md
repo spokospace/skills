@@ -31,7 +31,6 @@ the template or a setting, "2 of 300" to single entries.
 |---|---|---|
 | `sitemap-missing` | None in robots.txt or at the usual addresses. Generate one | A small site where every page is linked |
 | `sitemap-tiny` | Five URLs or fewer. A build that lost its data source looks exactly like this and still ends "successfully" | The site is that small |
-| `sitemap-shrunk` | A fifth of the URLs are gone since the previous audit. Check the last build before anything else | Pages were removed on purpose |
 | `sitemap-file` | A child sitemap cannot be read, is too large, lists relative addresses, or an index lists another index ([not supported](https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps)) | |
 | `sitemap-foreign` | Other host or `http://`. The site address in the build configuration is wrong | The other host is verified in the same Search Console account |
 | `sitemap-http-error`, `sitemap-redirect` | Removed or moved pages are still listed. List only final addresses | |
@@ -52,7 +51,6 @@ the template or a setting, "2 of 300" to single entries.
 | `canonical-home` | Every page claims to be the home page: a fixed canonical in the layout | A page that really repeats the home page |
 | `canonical-missing` | Add a canonical to the page itself | Few pages and no address variants |
 | `canonical-noindex` | noindex and "that page instead of me" contradict each other. Keep the canonical for duplicates, noindex for pages that should vanish | |
-| `canonical-changed` | Differs from the previous audit. Intended? | A planned move |
 | `hreflang-return` | A names B, B does not name A. [The pair is ignored](https://developers.google.com/search/docs/specialty/international/localized-versions). Typical when only one language was published | |
 | `hreflang-self` | The set leaves out its own page | |
 | `hreflang-target` | The language version fails, redirects or is canonicalised away. Usually the address was built by adding `/en/` although the slug is translated | |
@@ -99,7 +97,6 @@ pages or related links. "Not reached" in a partial crawl means little.
 |---|---|---|
 | `search-page-lost` | Google still shows the page, and it fails, is noindex or names a different page as canonical. Restore it or redirect it to the closest page. A blocker when it had clicks | Removed on purpose without a successor |
 | `listed-url-lost` | The same for the addresses from `--urls` | |
-| `became-noindex`, `became-broken` | Changed since the previous audit. Find the release that did it | Intended |
 
 ## Not reported on purpose
 

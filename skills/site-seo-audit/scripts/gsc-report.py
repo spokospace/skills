@@ -133,8 +133,11 @@ def summarise_inspection(url: str, answer: dict) -> dict:
     }
 
 
+REFUSED_IN_A_ROW = 5
+
+
 def inspect(session, prop: str, urls: list[str], pause: float = 0.2) -> tuple[list[dict], int]:
-    rows, failed = [], 0
+    rows, failed, refused = [], 0, 0
     for url in urls:
         response = send(session.post, INSPECT, json={"inspectionUrl": url, "siteUrl": prop})
         if response is None:
@@ -142,6 +145,12 @@ def inspect(session, prop: str, urls: list[str], pause: float = 0.2) -> tuple[li
             print(f"[gsc-report] {url}: not inspected", file=sys.stderr)
         elif response.status_code == 200:
             rows.append(summarise_inspection(url, response.json()))
+            refused = 0
+        elif response.status_code == 403 and refused < REFUSED_IN_A_ROW - 1 and url != urls[-1]:
+            # One address outside the property gets 403 as well: only a series means no access.
+            refused += 1
+            failed += 1
+            print(f"[gsc-report] {url}: HTTP 403, outside this property?", file=sys.stderr)
         elif response.status_code in (401, 403, 429):
             # No access or no quota left: every further request would end the same way.
             if not rows:

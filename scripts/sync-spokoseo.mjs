@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const WANTED = {
-  'utils.js': ['normalizeCanonicalUrl', 'parseLinkHeader', 'parseLinkHeaderCanonicals', 'createCrawlPacer', 'getRetryDelay', 'parseRetryAfter'],
+  'utils.js': ['normalizeCanonicalUrl', 'parseLinkHeader', 'createCrawlPacer', 'getRetryDelay', 'parseRetryAfter'],
   'siteEssentials.js': ['parseRobotsTxt', 'robotsAllows', 'classifyAICrawlers', 'AI_CRAWLERS'],
   'sitemapAnalyzer.js': ['isLikelyIntentionalOrphan', 'isValidLastmod', 'isTemporaryFailure'],
   'rawHtmlCompare.js': ['decodeHtmlBytes'],

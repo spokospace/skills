@@ -37,9 +37,9 @@ async function readCapped(response, cap) {
   for await (const chunk of response.body ?? []) {
     chunks.push(chunk);
     size += chunk.length;
-    if (size >= cap) break; // leaving the loop cancels the stream
+    if (size > cap) break; // leaving the loop cancels the stream
   }
-  return Buffer.concat(chunks).subarray(0, cap);
+  return { body: Buffer.concat(chunks).subarray(0, cap), isCut: size > cap };
 }
 
 /**
@@ -66,7 +66,7 @@ export async function request(url, { timeout = 15000, userAgent = USER_AGENT, ac
     }
     if (headers.get('cf-mitigated') === 'challenge') answer.blocked = true;
     if (status >= 300) {
-      const start = (await readCapped(response, 64 * 1024)).toString('utf8');
+      const start = (await readCapped(response, 64 * 1024)).body.toString('utf8');
       if (CHALLENGE_TITLE.test(start) || CHALLENGE_SCRIPT.test(start)) answer.blocked = true;
       const wait = parseRetryAfter(headers.get('retry-after'));
       if (wait) answer.retryAfterMs = Math.min(wait, MAX_RETRY_AFTER);
@@ -76,7 +76,7 @@ export async function request(url, { timeout = 15000, userAgent = USER_AGENT, ac
       await response.body?.cancel();
       return answer;
     }
-    answer.body = await readCapped(response, cap);
+    Object.assign(answer, await readCapped(response, cap));
     if (CHALLENGE_TITLE.test(answer.body.toString('latin1', 0, 4096))) answer.blocked = true;
     return answer;
   } catch (error) {
@@ -132,7 +132,7 @@ export function parseSitemap(xml) {
     const loc = read('loc');
     if (loc) entries.push({ loc, lastmod: read('lastmod'), alternates });
   }
-  return { kind, entries };
+  return { kind, entries, isUnclosed: Boolean(kind) && !new RegExp(`</(?:[\\w.-]+:)?${kind}\\s*>|<(?:[\\w.-]+:)?${kind}\\b[^>]*/>`).test(source) };
 }
 
 /**
@@ -152,12 +152,13 @@ export async function readSitemaps(starts, options) {
       problems.push({ url, problem: 'unreadable', detail: answer.blocked ? 'bot protection' : answer.error ?? `HTTP ${answer.status}` });
       return;
     }
-    const { content, error } = await decodeSitemapBody(answer.body);
-    const { kind, entries } = error ? {} : parseSitemap(content);
+    const { content, error } = answer.isCut ? { error: 'too large' } : await decodeSitemapBody(answer.body);
+    const { kind, entries, isUnclosed } = error ? {} : parseSitemap(content);
     if (!kind) {
       problems.push({ url, problem: 'unreadable', detail: error ?? 'not a sitemap' });
       return;
     }
+    if (isUnclosed) problems.push({ url, problem: 'cut off', detail: `no closing tag after ${entries.length} entries` });
     files++;
     if (kind === 'sitemapindex') {
       if (depth) problems.push({ url, problem: 'nested index', detail: 'an index inside an index is not supported' });

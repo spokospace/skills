@@ -31,9 +31,10 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs as parseCommand } from 'node:util';
 
 import { bareHost, follow, isWebAddress, readSitemaps, request, strictKey, USER_AGENT } from './lib/fetch.mjs';
+import { Pacer } from './lib/pacer.mjs';
 import { isAsset, readPage } from './lib/page.mjs';
-import { clickDepth, countTemplates, findIssues, isAllowed, isLoaded, isTemporary, isUnknown, push, readRobots, SEVERITIES, templateOf } from './lib/rules.mjs';
-import { AI_CRAWLERS, classifyAICrawlers, createCrawlPacer, getRetryDelay } from './lib/spokoseo.mjs';
+import { clickDepth, countTemplates, findIssues, isLoaded, isTemporary, isUnknown, push, SEVERITIES, templateOf } from './lib/rules.mjs';
+import { aiCrawlerAccess, isAllowed, readRobots } from './lib/robots.mjs';
 
 const SITEMAP_PATHS = ['/sitemap-index.xml', '/sitemap_index.xml', '/sitemap.xml', '/wp-sitemap.xml'];
 const SITEMAP_SHARE = 0.8; // of a limited crawl; the rest goes to links and targets
@@ -44,7 +45,7 @@ const MAX_LINKED = { query: 200, path: 5000 }; // addresses of one template that
 const MAX_PAGES = 100_000;
 const MIN_READ = 0.8; // below this share of answered pages the crawl is no result
 const TINY_SITEMAP = 5;
-const RETRY = { attempts: 2, retryBaseDelay: 2000, giveUpAfter: 10 };
+const RETRY = { attempts: 2, firstPause: 2000, giveUpAfter: 10 };
 const SITE_CHECK_PAUSE = 250;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -251,7 +252,7 @@ async function crawl({ site, store, http, options, asked }) {
     if (isStopped) await store.save(wall.filter((record) => !record.blocked).map((record) => ({ ...record, blocked: true })));
   };
 
-  const pacer = createCrawlPacer({ batchSize: options.concurrency, delayBetweenBatches: options.delay, throttledDelay: 1000, maxDelayBetweenBatches: 10000, stepUpAfter: 5 }, isTemporary);
+  const pacer = new Pacer(options);
   const before = pages.size;
   const started = Date.now();
   let nextReport = 20;
@@ -269,7 +270,7 @@ async function crawl({ site, store, http, options, asked }) {
         const pending = Math.min(limit - pages.size, left());
         note(`${pages.size} read, at least ${pending} to go, about ${Math.ceil((pending * (Date.now() - started)) / done / 60000)} min`);
       }
-      const pause = pacer.recordBatch(records);
+      const pause = pacer.afterBatch({ isThrottled: records.some(isTemporary), retryAfterMs: Math.max(...records.map((record) => record.retryAfterMs ?? 0)) });
       if (left()) await wait(pause);
     }
   };
@@ -282,7 +283,7 @@ async function crawl({ site, store, http, options, asked }) {
       // Ten failures in a row: the server is down, more requests do not help it.
       tries.set(page.url, failedInARow >= RETRY.giveUpAfter ? RETRY.attempts : attempt);
       if (failedInARow >= RETRY.giveUpAfter) continue;
-      await wait(getRetryDelay(attempt, page.retryAfterMs, RETRY));
+      await wait(Math.max(RETRY.firstPause * 2 ** (attempt - 1), page.retryAfterMs ?? 0));
       const record = await readOne(page.url, { ...http, timeout: http.timeout * 2 });
       await store.save([record]);
       discover(record);
@@ -375,7 +376,7 @@ async function openSite(start, http) {
   }
   const { origin } = new URL(first.url);
   const answer = await follow(`${origin}/robots.txt`, http);
-  const text = answer.body?.toString('utf8').replace(/^﻿/, '').replace(/\r\n?/g, '\n') ?? '';
+  const text = new TextDecoder().decode(answer.body);
   const isHtml = /^\s*<(!doctype|html)/i.test(text);
   const rules = answer.status === 200 && !isHtml ? readRobots(text) : null;
   let starts = isSitemap ? [start] : (rules?.sitemaps ?? []).map((url) => strictKey(url, origin)).filter(Boolean);
@@ -471,14 +472,12 @@ async function main() {
   if (own.length && !isStopped) await checkSite({ home: site.home, pages, http, hosts: options.host, add });
   const findings = findIssues({ ...site, pages, complete, search, listed, found });
 
-  const crawlers = site.robots && classifyAICrawlers(site.robots, AI_CRAWLERS.filter((crawler) => !crawler.legacy));
-  const names = (group) => group.map((crawler) => crawler.name);
   const summary = {
     home: site.home, takenAt: site.takenAt, pages: pages.size, sitemapSize: site.sitemap.size, complete, left, read, capped,
     unchecked: new Set(asked.filter((url) => isUnknown(pages.get(url)) && isAllowed(site.robots, 'googlebot', url))).size,
     clickDepth: clickDepth(pages, site.home),
     templates: Object.fromEntries([...countTemplates(pages.keys())].sort((a, b) => b[1] - a[1])),
-    aiCrawlers: crawlers && { blocked: names(crawlers.blocked), partly: names(crawlers.partial) },
+    aiCrawlers: site.robots && aiCrawlerAccess(site.robots),
   };
   await writeFile(join(dir, 'audit.json'), JSON.stringify({ summary, findings }, null, 1));
   print({ findings, summary }, dir);

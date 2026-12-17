@@ -1,7 +1,7 @@
 // Turns the crawled pages into findings. No network here: the same pages always give the same findings.
 
-import { bareHost, isWebAddress, strictKey, upperEscapes } from './fetch.mjs';
-import { isLikelyIntentionalOrphan, isTemporaryFailure, isValidLastmod, normalizeCanonicalUrl, parseRobotsTxt, robotsAllows } from './spokoseo.mjs';
+import { bareHost, isWebAddress, strictKey } from './fetch.mjs';
+import { isAllowed } from './robots.mjs';
 
 export const SEVERITIES = ['blocker', 'fix', 'opportunity', 'confirm'];
 
@@ -68,6 +68,16 @@ const REQUIRED = {
 };
 // A whole template with one of these problems is out of the index, so the finding becomes a blocker.
 const STOPS_INDEXING = new Set(['sitemap-noindex', 'sitemap-robots-blocked', 'sitemap-http-error', 'sitemap-canonicalised', 'canonical-target', 'canonical-home']);
+// The server or the CDN in front of it is overloaded or away; 520-524 are Cloudflare's own.
+const OVERLOAD = new Set([429, 502, 503, 504, 520, 521, 522, 523, 524]);
+// Pages that are often left without links on purpose, in English and Polish.
+const UTILITY = new Set(`thank-you thankyou thanks dziekujemy podziekowanie login signin sign-in logowanie zaloguj logout sign-out
+  wyloguj wylogowanie register signup sign-up registration rejestracja rejestruj cart checkout koszyk zamowienie order
+  order-confirmation 403 404 500 503 privacy-policy privacy polityka-prywatnosci polityka-cookies terms terms-of-service
+  terms-and-conditions regulamin tos cookies cookie-policy gdpr rodo search szukaj wyniki account my-account konto profil
+  dashboard panel admin reset-password forgot-password password-reset recover feed rss atom unsubscribe wypisz opt-out`.split(/\s+/));
+// The W3C date formats the sitemap protocol allows.
+const LASTMOD = /^\d{4}(-\d\d(-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?([+-]\d\d:\d\d|Z)?)?)?)?$/;
 const LOCALE = /^[a-z]{2}(-[a-z]{2})?$/i;
 
 /** The template a URL probably comes from: /pl/blog/some-post -> /pl/blog/* */
@@ -81,36 +91,23 @@ export function templateOf(url) {
   return `${host}/${[...kept.map((segment) => (/^\d+$/.test(segment) ? '#' : segment)), '*'].join('/')}${query}`;
 }
 
-/** Only these lines form groups (RFC 9309): a Sitemap line between two User-agent lines must not split them. */
-const inGroupOrder = (text) => {
-  const lines = text.split(/\r\n?|\n/);
-  const isGroupLine = (line) => /^\s*(user-agent|allow|disallow)\s*:/i.test(line);
-  return [...lines.filter(isGroupLine), ...lines.filter((line) => !isGroupLine(line))].join('\n');
-};
-export const readRobots = (text) => normalizeRobots(parseRobotsTxt(inGroupOrder(text)));
-
-/** Percent-encodes the rule paths, so `Disallow: /zażółć` matches the encoded address. */
-function normalizeRobots(robots) {
-  const encode = (rules) => rules.map((rule) => ({
-    ...rule,
-    path: upperEscapes(rule.path.replace(/[^\x21-\x7e]+/g, (part) => encodeURIComponent(part))),
-  }));
-  return { ...robots, disallowRules: encode(robots.disallowRules), allowRules: encode(robots.allowRules) };
-}
-
-export function isAllowed(robots, agent, url) {
-  if (!robots) return true;
-  const { pathname, search } = new URL(strictKey(url));
-  return robotsAllows(robots, agent, pathname + search).allowed;
-}
-
 export const isLoaded = (page) => page?.status >= 200 && page.status < 300 && !page.blocked;
 /** The server was slow, overloaded or away: this says nothing about the page. A host that does not exist is an answer. */
-export const isTemporary = (page) => (page.status === 0 && page.error !== 'ENOTFOUND') || isTemporaryFailure(page);
+export const isTemporary = (page) => (page.status === 0 && page.error !== 'ENOTFOUND') || OVERLOAD.has(page.status);
 /** Never read, or read without an answer about the page itself: no rule may conclude anything from it. */
 export const isUnknown = (page) => !page || Boolean(page.blocked) || isTemporary(page);
 const statusOf = (page) => (page.status ? `HTTP ${page.status}${page.status < 400 ? ' without a usable target' : ''}` : 'the host does not exist');
-const isSlashVariant = (a, b) => a !== b && normalizeCanonicalUrl(a) === normalizeCanonicalUrl(b);
+/** The address without its trailing slash, to find variants that differ only in it. */
+function withoutSlash(url) {
+  if (!URL.canParse(url)) return url;
+  const { origin, pathname, search } = new URL(url);
+  return origin + pathname.replace(/\/+$/, '') + search;
+}
+const isSlashVariant = (a, b) => a !== b && withoutSlash(a) === withoutSlash(b);
+function isUtilityPage(url) {
+  const { pathname, search } = new URL(url);
+  return Boolean(search) || pathname.toLowerCase().split('/').some((segment) => UTILITY.has(segment));
+}
 export const push = (map, key, value) => (map.has(key) ? map.get(key).push(value) : map.set(key, [value]));
 
 /** Google documents ISO 639-1 for the language and ISO 3166-1 alpha-2 for the country: en-UK and cz are neither. */
@@ -199,7 +196,7 @@ export function findIssues({ pages, sitemap, robots, home, complete, search = ne
       dated++;
       stamps.set(lastmod, (stamps.get(lastmod) ?? 0) + 1);
       const time = Date.parse(lastmod);
-      if (!isValidLastmod(lastmod) || Number.isNaN(time)) add('lastmod-wrong', url, lastmod);
+      if (!LASTMOD.test(lastmod) || Number.isNaN(time)) add('lastmod-wrong', url, lastmod);
       else if (time > now.getTime() + 24 * 3600 * 1000) add('lastmod-wrong', url, `${lastmod} is in the future`);
     }
     const page = pages.get(url);
@@ -306,7 +303,7 @@ export function findIssues({ pages, sitemap, robots, home, complete, search = ne
     for (const page of own) {
       if (!isIndexable(page) || page.url === home || body.has(page.url)) continue;
       if (menu.has(page.url)) add('menu-only', page.url);
-      else if (sitemap.has(page.url)) add('orphan', page.url, isLikelyIntentionalOrphan(page.url) ? 'looks like a utility page' : undefined);
+      else if (sitemap.has(page.url)) add('orphan', page.url, isUtilityPage(page.url) ? 'looks like a utility page' : undefined);
     }
   }
 
@@ -321,7 +318,7 @@ export function findIssues({ pages, sitemap, robots, home, complete, search = ne
     if (hops && !end) return undefined;
     const last = end ?? { url };
     const [canonical, ...more] = last.canonicals ?? [];
-    const path = (address) => normalizeCanonicalUrl(address).split('?')[0];
+    const path = (address) => withoutSlash(address).split('?')[0];
     if (canonical && !more.length && canonical !== last.url && !last.noindex && path(canonical) === path(last.url)) return whyNot(canonical);
     return whyNot(last.url);
   };

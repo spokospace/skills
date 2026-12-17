@@ -187,6 +187,12 @@ test('Retry-After, the charset of a page and the Link header', () => {
   assert.deepEqual(parseLinkHeader('</a>; title="x, <b>; rel=no"; rel="Canonical nofollow", </c>;rel=next').map(({ href, rel }) => [href, rel]), [['/a', ['canonical', 'nofollow']], ['/c', ['next']]]);
 });
 
+test('robots.txt: an empty User-agent means everyone, a line separator stays in the path', () => {
+  assert.equal(isAllowed(readRobots('User-agent:\nDisallow: /x'), 'googlebot', 'https://e.com/x'), false);
+  assert.equal(isAllowed(readRobots('User-agent:\nUser-agent: a\nDisallow: /x'), 'googlebot', 'https://e.com/x'), true);
+  assert.equal(isAllowed(readRobots('User-agent: *\nDisallow: /a\u2028b'), 'googlebot', 'https://e.com/a\u2028b'), false);
+});
+
 test('a robots.txt with 150,000 repeated lines does not overflow the stack', () => {
   const many = (line) => `${line}\n`.repeat(150_000);
   assert.equal(isAllowed(readRobots(`${many('User-agent: a')}Disallow: /private`), 'a', 'https://e.com/private'), false);

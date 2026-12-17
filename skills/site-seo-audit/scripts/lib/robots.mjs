@@ -22,7 +22,7 @@ export function readRobots(text) {
   let agents = ['*']; // rules above the first User-agent line count for everyone
   let isNaming = false; // between the User-agent lines of one group
   for (const line of text.split(/\r\n?|\n/)) {
-    const [, name, value] = line.replace(/#.*/, '').match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/) ?? [];
+    const [, name, value] = line.replace(/#.*/s, '').match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/s) ?? [];
     const field = name?.toLowerCase();
     if (field === 'user-agent') {
       if (!isNaming) agents = [];
@@ -36,7 +36,8 @@ export function readRobots(text) {
       // An empty Disallow forbids nothing.
       if (!value) continue;
       const path = encodePath(value);
-      for (const agent of agents) robots[`${field}Rules`].push({ agent, path }); // no spread: a huge file overflows the stack
+      // A group whose User-agent lines are all empty counts for everyone.
+      for (const agent of agents.length ? agents : ['*']) robots[`${field}Rules`].push({ agent, path }); // no spread: a huge file overflows the stack
     } else if (field === 'sitemap' && value) robots.sitemaps.push(value);
   }
   return robots;

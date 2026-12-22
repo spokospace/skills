@@ -186,8 +186,8 @@ Both share the same pipeline: detect the stack (version manifest from `composer.
 
 ### Releasing a version
 
-1. Raise `version` in `plugin.json` and `.claude-plugin/marketplace.json` in a PR of its own (`chore(release): 1.7.0`). A new skill raises the minor version, a fix the patch version.
-2. After the merge, put an annotated tag on that commit and push it: `git tag -a v1.7.0 <commit> -m "v1.7.0: what is new (#PR)"`, then `git push origin v1.7.0`.
+1. Raise `version` in `plugin.json` and `.claude-plugin/marketplace.json` in a PR of its own (`chore(release): 1.8.0`). A new skill raises the minor version, a fix the patch version.
+2. After the merge, put an annotated tag on that commit and push it: `git tag -a v1.8.0 <commit> -m "v1.8.0: what is new (#PR)"`, then `git push origin v1.8.0`.
 
 ## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=heart&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Credits
 

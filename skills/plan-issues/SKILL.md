@@ -143,4 +143,4 @@ when asked to or after closing an issue that blocked others. What `audit` finds 
 so it goes through a plan and approval, as in step 3.
 
 Before starting any issue, read its blockers. An epic is not started itself: take one of its open parts. With one still open, do not start: say which one and propose doing
-that first.
+that first. Then reserve it with the `claim-issue` skill, when it is installed, so that no other session starts the same one.

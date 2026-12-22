@@ -20,6 +20,7 @@
         "./skills/laravel-review",
         "./skills/page-quality-review",
         "./skills/plan-issues",
+        "./skills/claim-issue",
         "./skills/plan-prototype",
         "./skills/plan-spec",
         "./skills/qa-screenshots",

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const here = (name) => fileURLToPath(new URL(name, import.meta.url));
+const ago = (hours) => new Date(Date.now() - hours * 3.6e6).toISOString();
+const claimed = (run, over = {}) => ({
+  id: 5, user: { login: 'me' }, author_association: 'OWNER', updated_at: ago(1),
+  body: `🤖 Claiming this issue — starting \`x\` run.\n\nClaim-Run: ${run}\nClaim-Actor: me\nClaim-State: active`, ...over,
+});
+
+function setup(t, { item, ...over } = {}) {
+  const folder = mkdtempSync(join(tmpdir(), 'claim-issue-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, 'state.json');
+  writeFileSync(file, JSON.stringify({
+    labels: [], refs: [], comments: [], blockers: [], timeline: [],
+    item: { number: 7, title: 'Seven', state: 'open', labels: [], assignees: [], ...item }, ...over,
+  }));
+  return {
+    state: () => JSON.parse(readFileSync(file, 'utf8')),
+    call: (...args) => {
+      const { status, stdout, stderr } = spawnSync(process.execPath, [here('claim.mjs'), ...args, '--repo', 'o/r'], {
+        encoding: 'utf8', env: { ...process.env, CLAIM_ISSUE_GH: here('fake-gh.mjs'), FAKE_GH_STATE: file },
+      });
+      return { status, text: stdout + stderr, run: stdout.match(/^Run: (.+)$/m)?.[1] };
+    },
+  };
+}
+const refused = (gh, pattern, ...args) => {
+  const result = gh.call('claim', '7', ...args);
+  assert.equal(result.status, 3, result.text);
+  assert.match(result.text, pattern);
+};
+
+test('a claim sets the label, stops a second run of the same account, and ends with the release', (t) => {
+  const gh = setup(t);
+  const { status, run } = gh.call('claim', '7', '--agent', 'Claude\nCode', '--branch', 'fix/7');
+  assert.equal(status, 0);
+  assert.deepEqual([gh.state().labels, gh.state().item.labels], [['in-progress'], ['in-progress']]);
+  refused(gh, /Claude Code, branch fix\/7/);
+  assert.equal(gh.call('check', '7').status, 3);
+  assert.match(gh.call('list').text, /#7 Seven\n.*Claude Code/);
+  assert.equal(gh.call('beat', '7', '--run', run).status, 0);
+  assert.equal(gh.call('beat', '7', '--run', run).status, 0);
+  assert.equal(gh.state().comments[0].body.match(/sign of life/g).length, 1);
+  assert.equal(gh.call('release', '7', '--run', 'other', '--outcome', 'x').status, 3);
+  assert.equal(gh.call('release', '7', '--run', run, '--outcome', 'PR #8').status, 0);
+  assert.deepEqual(gh.state().item.labels, []);
+  assert.match(gh.state().comments[0].body, /Claim-State: released[\s\S]*PR #8/);
+  assert.equal(gh.call('check', '7').status, 0);
+  assert.equal(gh.call('beat', '7', '--run', run).status, 3);
+});
+
+test('of two runs in the same second the older comment wins and the loser leaves nothing', (t) => {
+  const loser = setup(t, { rival: claimed('rival', { id: 1 }) });
+  refused(loser, /another run was faster: run rival/);
+  assert.deepEqual([loser.state().comments.length, loser.state().item.labels], [1, []]);
+  assert.equal(setup(t, { rival: claimed('rival', { id: 1e6 }) }).call('claim', '7').status, 0);
+});
+
+test('an abandoned claim can be taken over, a live one only with --force', (t) => {
+  const old = setup(t, { item: { labels: ['in-progress'] }, comments: [claimed('old', { updated_at: ago(30) })] });
+  refused(old, /looks abandoned/);
+  assert.equal(old.call('claim', '7', '--take-over', 'old').status, 0);
+  assert.match(old.state().comments[0].body, /Claim-State: withdrawn/);
+  assert.equal(old.call('beat', '7', '--run', 'old').status, 3);
+
+  const live = setup(t, { comments: [claimed('live')] });
+  refused(live, /only a person/, '--take-over', 'live');
+  refused(live, /no live claim of run gone/, '--take-over', 'gone');
+  assert.equal(live.call('claim', '7', '--take-over', 'live', '--force').status, 0);
+});
+
+test('claims without a run id, a bare label and the lock of the om-* skills count', (t) => {
+  refused(setup(t, { comments: [claimed('', { body: '🤖 Claiming this issue — starting `om-fix` run.' })] }), /comment-5/);
+  const label = setup(t, { item: { labels: ['in-progress'] } });
+  refused(label, /without a claim comment/);
+  assert.equal(label.call('claim', '7', '--take-over', 'label').status, 0);
+  refused(setup(t, { refs: ['refs/om-locks/issue-7'] }), /claim-reset/, '--force');
+  assert.equal(setup(t, { refs: ['refs/om-locks/issue-70', 'refs/om-locks/pr-7'] }).call('claim', '7').status, 0);
+});
+
+test('a comment of an outsider reserves nothing', (t) => {
+  assert.equal(setup(t, { comments: [claimed('fake', { author_association: 'NONE' })] }).call('claim', '7').status, 0);
+});
+
+test('closed, epic, blocked, assigned and already solved issues are refused', (t) => {
+  refused(setup(t, { item: { state: 'closed' } }), /closed/, '--force');
+  refused(setup(t, { item: { sub_issues_summary: { total: 2 } } }), /epic/, '--force');
+  const blockers = [{ state: 'open', html_url: 'url/6' }, { state: 'closed', html_url: 'url/5' }];
+  refused(setup(t, { blockers }), /waits for url\/6$/m);
+  assert.equal(setup(t, { blockers }).call('claim', '7', '--force').status, 0);
+  refused(setup(t, { item: { labels: ['blocked'] } }), /"blocked" label/);
+  refused(setup(t, { item: { assignees: [{ login: 'ann' }] } }), /assigned to ann/);
+  assert.equal(setup(t, { item: { assignees: [{ login: 'me' }] } }).call('claim', '7').status, 0);
+  const pull = (body, state = 'open') => [{ event: 'cross-referenced', source: { issue: { pull_request: {}, state, body, html_url: 'url/9' } } }];
+  for (const body of ['Fixes #7', 'closes o/r#7', 'Resolves https://github.com/o/r/issues/7.']) refused(setup(t, { timeline: pull(body) }), /url\/9/);
+  for (const timeline of [pull('Fixes #70'), pull('See #7'), pull('Fixes #7', 'closed')]) assert.equal(setup(t, { timeline }).call('claim', '7').status, 0);
+});
+
+test('a claim that cannot be completed is withdrawn and reported as an error', (t) => {
+  for (const problem of [{ dropLabels: true }, { fail: 'POST .*issues/7/labels' }]) {
+    const gh = setup(t, problem);
+    const { status, text } = gh.call('claim', '7');
+    assert.equal(status, 1, text);
+    assert.match(text, /not a claim/);
+    assert.equal(gh.state().comments.length, 0);
+  }
+  assert.equal(setup(t, { fail: 'GET .*comments' }).call('claim', '7').status, 1);
+});
+
+test('a wrong call exits with 2', (t) => {
+  const gh = setup(t);
+  for (const args of [['claim'], ['claim', 'x'], ['beat', '7'], ['release', '7', '--run', 'a'], ['list', '7'], ['claim', '7', '--what']]) {
+    assert.equal(gh.call(...args).status, 2, args.join(' '));
+  }
+});

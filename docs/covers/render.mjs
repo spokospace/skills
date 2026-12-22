@@ -1,0 +1,178 @@
+/**
+ * Renders the covers of the skill sets: one layout, one color and one scene per set.
+ * Run by hand; the pictures are committed.
+ *
+ *   npm i --no-save playwright sharp      # outside the repository, then NODE_PATH=<there>/node_modules
+ *   node docs/covers/render.mjs [set]     # hub, seo or laravel; all three without an argument
+ *
+ * Per set: <set>-light.webp and <set>-dark.webp (3:2, for README and portfolio) and
+ * <set>-social.png (2:1, the size GitHub asks for in Settings > Social preview).
+ * Needs the Inter and JetBrains Mono fonts installed.
+ *
+ * To add a set: one entry in SETS and one scene. The code and the crawl on the
+ * pictures are examples, but the rule names and advice are the skills' own.
+ */
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const sharp = require('sharp');
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const logo = (name) => readFileSync(join(HERE, 'logos', `${name}.svg`), 'utf8');
+
+/* Accent per theme: `a` is text and lines, `from`/`to` the gradient of the title and chips. */
+const COLORS = {
+  blue: {
+    light: { a: '#0b74b0', from: '#2ba5ea', to: '#0b74b0', bg: '#f7f9fc', glow: '#bfe3fb' },
+    dark: { a: '#5bb8f7', from: '#5cc3ff', to: '#0d87cd', bg: '#030620', glow: '#0a3f8f' },
+  },
+  green: {
+    light: { a: '#0a7a50', from: '#18b57a', to: '#0a7a50', bg: '#f6faf7', glow: '#bdf0d8' },
+    dark: { a: '#4ade9d', from: '#5cf0b0', to: '#12a36c', bg: '#02140f', glow: '#075c41' },
+  },
+  coral: {
+    light: { a: '#c5341a', from: '#ff6a45', to: '#c5341a', bg: '#fdf8f5', glow: '#ffd9c8' },
+    dark: { a: '#ff8d6b', from: '#ff9a72', to: '#e8472a', bg: '#180806', glow: '#7a2412' },
+  },
+};
+
+const THEMES = {
+  light: { ink: '#0d1220', muted: '#4b5567', panel: '#ffffff', line: 'rgba(13,18,32,.13)', soft: 'rgba(13,18,32,.05)', grid: 'rgba(13,18,32,.045)', shadow: 'rgba(30,40,70,.24)', bad: '#c81e2b', warn: '#9a5b00', good: '#0a7a50', chip: '#ffffff' },
+  dark: { ink: '#ffffff', muted: '#b4bed0', panel: 'rgba(10,14,30,.93)', line: 'rgba(255,255,255,.17)', soft: 'rgba(255,255,255,.06)', grid: 'rgba(255,255,255,.035)', shadow: 'rgba(0,0,0,.6)', bad: '#ff7180', warn: '#fbbf4a', good: '#4ade9d', chip: '#0a0e1e' },
+};
+
+const SETS = {
+  hub: {
+    color: 'blue', name: 'Spoko', text: 'Skills for coding agents<br>in three sets: <b>SEO, Laravel</b><br>and <b>project work</b>.',
+    chips: [], scene: hubScene,
+    foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
+  },
+  seo: {
+    color: 'green', name: 'Spoko SEO', text: 'Audit a live site, check a deploy,<br>review content and <b>filter Search<br>Console</b> with your coding agent.',
+    chips: ['/site-seo-audit', '/page-quality-review', '/seo-deploy-check', '/gsc-regex'], scene: seoScene,
+    foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
+  },
+  laravel: {
+    color: 'coral', name: 'Spoko Laravel', text: 'Filament v5 code that runs, and<br><b>seven specialist reviews</b><br>before you open a pull request.',
+    chips: ['/laravel-review', null, '/filament-v5'], scene: laravelScene,
+    foot: [['laravel', 'Built for', 'Laravel'], ['filament', 'Built for', 'Filament v5', 'wide']],
+  },
+};
+
+/* Three sets as three cards of one deck, each in its own color. */
+function hubScene(theme) {
+  const card = (color, icon, title, skills) => {
+    const c = COLORS[color][theme];
+    return `<div class="set" style="--c:${c.a};--f:${c.from};--t:${c.to}"><i>${logo(icon)}</i><div><h3>${title}</h3><p>${skills}</p></div></div>`;
+  };
+  return `<div class="deck">
+    ${card('green', 'world-search', 'SEO', 'site audits, deploy checks,<br>content reviews')}
+    ${card('coral', 'code', 'Laravel + Filament', 'code reviews and<br>Filament v5 conventions')}
+    ${card('blue', 'checklist', 'Project work', 'specs, mockups, issues,<br>visual checks')}
+  </div>`;
+}
+
+/* A crawl: the pages of a site as a tree, with the ones search engines stumble over. */
+function seoScene() {
+  const nodes = [
+    { x: 400, y: 60, label: '/', from: null },
+    { x: 130, y: 210, label: '/blog/', from: 0 }, { x: 400, y: 210, label: '/shop/', from: 0 }, { x: 670, y: 210, label: '/en/', from: 0 },
+    { x: 60, y: 365, from: 1 }, { x: 200, y: 365, from: 1, state: 'warn', label: 'noindex' },
+    { x: 330, y: 365, from: 2 }, { x: 470, y: 365, from: 2, state: 'bad', label: '404' },
+    { x: 600, y: 365, from: 3 }, { x: 740, y: 365, from: 3 },
+  ];
+  const lines = nodes.filter((n) => n.from !== null).map((n) => {
+    const p = nodes[n.from], m = (p.y + n.y) / 2;
+    return `<path class="${n.state ?? ''}" d="M${p.x} ${p.y}C${p.x} ${m} ${n.x} ${m} ${n.x} ${n.y}"/>`;
+  }).join('');
+  const dots = nodes.map((n) => `<g class="${n.state ?? ''}"><circle cx="${n.x}" cy="${n.y}" r="${n.from === null ? 25 : 18}"/>${n.label ? `<text ${n.state ? `x="${n.x}" y="${n.y + 53}"` : `class="side" x="${n.x + 36}" y="${n.y - 8}"`}>${n.label}</text>` : ''}</g>`).join('');
+  return `<div class="crawl"><svg viewBox="0 0 800 430">${lines}${dots}</svg>
+    <ul><li class="bad"><b>sitemap-http-error</b><span>list only final addresses</span></li>
+    <li class="warn"><b>sitemap-noindex</b><span>“index this” and “do not” at once</span></li></ul></div>`;
+}
+
+/* A review of a change: real entries of the checklists as a diff. */
+function laravelScene() {
+  const row = (kind, code) => `<div class="${kind}"><s>${{ del: '−', add: '+', ctx: '' }[kind]}</s><code>${code}</code></div>`;
+  return `<div class="diff"><h4>ProductController.php</h4>
+    ${row('ctx', '$products = Product::query()')}
+    ${row('add', '&nbsp;&nbsp;-&gt;with(<em>\'category\'</em>)')}
+    ${row('ctx', '&nbsp;&nbsp;-&gt;paginate(20)')}
+    ${row('add', '&nbsp;&nbsp;-&gt;withQueryString();')}
+    <p class="bad"><b>High</b> N+1, filters lost on page 2</p>
+    <h4>ProductResource.php</h4>
+    ${row('del', 'use Filament\\Tables\\Actions\\EditAction;')}
+    ${row('add', 'use Filament\\Actions\\EditAction;')}
+    <p class="note"><b>v5</b> Tables\\Actions no longer exists</p></div>`;
+}
+
+function html(set, theme, height) {
+  const t = THEMES[theme], c = COLORS[set.color][theme], wide = height < 1100;
+  return `<!doctype html><meta charset="utf-8"><style>
+  *{margin:0;box-sizing:border-box}
+  body{width:1920px;height:${height}px;overflow:hidden;position:relative;font-family:Inter,sans-serif;color:${t.ink};
+    background:radial-gradient(1100px 900px at 78% 46%,${c.glow},transparent 72%),${c.bg}}
+  body:before{content:'';position:absolute;inset:0;background:linear-gradient(${t.grid} 2px,transparent 2px) 0 0/64px 64px,linear-gradient(90deg,${t.grid} 2px,transparent 2px) 0 0/64px 64px}
+  .left{position:absolute;left:116px;top:${wide ? 120 : 224}px;width:840px}
+  .eyebrow{font-size:25px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:${t.muted}}
+  h1{font-size:${wide ? 112 : 118}px;line-height:1.02;font-weight:800;letter-spacing:-.045em;margin:34px 0 40px;white-space:nowrap}
+  h1 span{display:block;padding-bottom:.12em;background:linear-gradient(100deg,${c.from},${c.to});-webkit-background-clip:text;color:transparent}
+  .text{font-size:38px;line-height:1.46;color:${t.muted}} .text b{color:${t.ink};font-weight:700}
+  .foot{position:absolute;left:116px;bottom:${wide ? 96 : 150}px;display:flex;align-items:center}
+  .foot>div{display:flex;align-items:center;gap:22px;padding-right:44px;margin-right:44px;border-right:2px solid ${t.line}}
+  .foot>div:last-child{border:0;margin:0;padding:0}
+  .foot small{display:block;font-size:19px;font-weight:600;letter-spacing:.17em;text-transform:uppercase;color:${t.muted};margin-bottom:7px}
+  .foot strong{font-size:33px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+  .foot i svg{height:58px;width:58px;display:block;color:${t.ink}} .foot i svg:not([fill]) {fill:currentColor}
+  .foot i.wide svg{width:84px;height:84px;margin:-13px 0}
+  .foot .made svg{height:40px;width:220px;display:block;color:${t.ink}}
+  .stage{position:absolute;left:1010px;top:${wide ? 92 : 236}px;width:820px;transform-origin:50% 40%;
+    transform:${wide ? 'scale(.93) ' : ''}perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
+  .panel{filter:drop-shadow(0 36px 60px ${t.shadow})}
+  .panel>div{position:relative;height:690px;padding:58px 52px;background:${t.line};clip-path:polygon(0 0,calc(100% - 54px) 0,100% 54px,100% 100%,54px 100%,0 calc(100% - 54px))}
+  .panel>div:before{content:'';position:absolute;inset:2px;background:${t.panel};clip-path:polygon(0 0,calc(100% - 53px) 0,100% 53px,100% 100%,53px 100%,0 calc(100% - 53px))}
+  .panel>div>*{position:relative}
+  .chip{position:absolute;font:700 31px 'JetBrains Mono',monospace;padding:17px 28px;color:${theme === 'dark' ? '#04101a' : '#fff'};white-space:nowrap;
+    background:${theme === 'dark' ? `linear-gradient(100deg,${c.from},${c.a})` : c.a};clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+  .chip.c0{left:-44px;top:-34px}.chip.c1{right:-30px;bottom:-34px}.chip.c2{left:-70px;bottom:-34px}.chip.c3{right:-36px;top:84px}
+  .panel>.deck{padding:0;height:720px;background:none;clip-path:none;display:flex;flex-direction:column;gap:28px}.panel>.deck:before{display:none}
+  .set{flex:1;display:flex;align-items:center;gap:38px;padding:0 44px;background:linear-gradient(90deg,var(--c) 10px,transparent 10px),${theme === 'dark' ? '#0a0e1e' : '#fff'};
+    clip-path:polygon(0 0,calc(100% - 36px) 0,100% 36px,100% 100%,36px 100%,0 calc(100% - 36px))}
+  .set:nth-child(1){margin:0 90px 0 0}.set:nth-child(2){margin:0 45px}.set:nth-child(3){margin:0 0 0 90px}
+  .set i{flex:none;width:112px;height:112px;display:grid;place-items:center;color:${theme === 'dark' ? '#04101a' : '#fff'};background:linear-gradient(135deg,var(--f),var(--t));clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,20px 100%,0 calc(100% - 20px))}
+  .set i svg{width:66px;height:66px}.set h3{font-size:42px;letter-spacing:-.03em;margin-bottom:8px;white-space:nowrap}.set p{font-size:28px;line-height:1.36;color:${t.muted};white-space:nowrap}
+  .crawl svg{width:100%;display:block}.crawl path{fill:none;stroke:${t.line};stroke-width:4}.crawl circle{fill:${c.a}}
+  .crawl text{font:600 25px 'JetBrains Mono',monospace;fill:${t.muted};text-anchor:middle}
+  .crawl .side{text-anchor:start}.crawl .bad circle{fill:${t.bad}}.crawl .bad text{fill:${t.bad}}.crawl path.bad{stroke:${t.bad}}.crawl .warn circle{fill:${t.warn}}.crawl .warn text{fill:${t.warn}}.crawl path.warn{stroke:${t.warn}}
+  .crawl ul{list-style:none;padding:0;margin-top:22px}.crawl li{display:flex;align-items:baseline;gap:22px;padding:11px 0;border-top:2px solid ${t.line};white-space:nowrap}
+  .crawl b{font:700 27px 'JetBrains Mono',monospace}.crawl li.bad b{color:${t.bad}}.crawl li.warn b{color:${t.warn}}.crawl span{font-size:25px;color:${t.muted}}
+  .diff h4{font:600 26px 'JetBrains Mono',monospace;color:${t.muted};padding:4px 0 16px}
+  .diff div{display:flex;font:500 27px/1.75 'JetBrains Mono',monospace;margin:0 -52px;padding:0 52px;white-space:nowrap;font-variant-ligatures:none}.diff s{text-decoration:none;width:34px;font-weight:700}
+  .diff code{font:inherit}.diff em{font-style:normal;color:${t.warn}}.diff .add{background:${t.good}22}.diff .add s{color:${t.good}}.diff .del{background:${t.bad}22}.diff .del s{color:${t.bad}}
+  .diff p{font-size:28px;font-weight:600;margin:18px 0 38px}.diff p b{display:inline-block;font-size:23px;padding:6px 14px;margin-right:14px;color:${theme === 'dark' ? '#04101a' : '#fff'};background:${t.bad}}.diff p.note b{background:${c.a}}
+  </style>
+  <div class="left"><div class="eyebrow">Agent skills</div><h1>${set.name}<span>Skills</span></h1><div class="text">${set.text}</div></div>
+  <div class="stage"><div class="panel">${set.scene(theme)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
+  <div class="foot">${set.foot.map(([icon, label, name, cls = '']) => `<div><i class="${cls}">${logo(icon)}</i><span><small>${label}</small><strong>${name}</strong></span></div>`).join('')}
+    <div class="made"><span><small>Made by</small>${logo('spoko-space')}</span></div></div>`;
+}
+
+const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SETS);
+const unknown = wanted.find((name) => !Object.hasOwn(SETS, name));
+if (unknown) throw new Error(`Unknown set "${unknown}": use ${Object.keys(SETS).join(', ')}`);
+
+const browser = await chromium.launch();
+await Promise.all(wanted.flatMap((name) => [['light', 1280], ['dark', 1280], ['social', 960]].map(async ([kind, height]) => {
+  const page = await browser.newPage({ viewport: { width: 1920, height } });
+  await page.setContent(html(SETS[name], kind === 'light' ? 'light' : 'dark', height));
+  await page.evaluate(() => document.fonts.ready);
+  const picture = sharp(await page.screenshot());
+  const file = join(HERE, `${name}-${kind}.${kind === 'social' ? 'png' : 'webp'}`);
+  await (kind === 'social' ? picture.resize(1280, 640).png({ compressionLevel: 9 }) : picture.webp({ quality: 88 })).toFile(file);
+  console.log(file);
+})));
+await browser.close();

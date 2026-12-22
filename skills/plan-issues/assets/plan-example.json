@@ -1,0 +1,40 @@
+{
+  "repo": "owner/name",
+  "newLabels": [
+    { "name": "seo", "color": "0E8A16", "description": "Search visibility", "why": "three of the open issues are about it" }
+  ],
+  "issues": [
+    {
+      "key": "redirect-table",
+      "title": "Store old addresses in a redirect table",
+      "file": "redirect-table.md",
+      "type": "feature",
+      "priority": "priority-high",
+      "priorityWhy": "the migration cannot launch without it",
+      "risk": "risk-high",
+      "riskWhy": "adds a database migration",
+      "labels": ["seo"]
+    },
+    {
+      "key": "redirect-import",
+      "title": "Import the old addresses from a CSV file",
+      "file": "redirect-import.md",
+      "type": "feature",
+      "priority": "priority-medium",
+      "priorityWhy": "can be done by hand for the launch",
+      "risk": "risk-medium",
+      "riskWhy": "one new command with tests",
+      "blockedBy": [{ "on": "redirect-table", "why": "writes to the table that issue creates" }]
+    },
+    {
+      "key": "old-report",
+      "number": 41,
+      "type": "bug",
+      "priority": "priority-low",
+      "priorityWhy": "cosmetic",
+      "risk": "risk-low",
+      "riskWhy": "one style rule",
+      "blockedBy": [{ "on": "owner/other-repo#7", "why": "the component is fixed there" }]
+    }
+  ]
+}

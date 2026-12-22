@@ -171,6 +171,8 @@ async function drawSpace({ height, light }) {
     const size = 1.5 + random() * 3.5, x = random() * 1920, y = random() * height;
     // A star next to a letter reads as a period, so the text keeps a clear sky.
     if ((x > 90 && x < 700 && y > at(200, 100) && y < at(770, 640)) || (x > 90 && x < 1030 && y > height - at(240, 190) && y < height - at(130, 70))) continue;
+    // Nor may one stick to the invader between the title and the cards, or to the ship.
+    if ([[738, at(441, 315)], [165, at(925, 712)]].some(([cx, cy]) => Math.abs(x - cx) < 70 && Math.abs(y - cy) < 55)) continue;
     out.fillStyle = light ? `rgba(30,52,84,${size / 14})` : `rgba(226,237,250,${size / 6})`;
     out.fillRect(x, y, size, size);
   }
@@ -179,6 +181,7 @@ async function drawSpace({ height, light }) {
     sprite.forEach((row, j) => [...row].forEach((cell, i) => { if (cell === '1') out.fillRect(x + (i - row.length / 2) * k, y + (j - 4) * k, k, k); }));
     out.globalAlpha = 1; out.shadowBlur = 0;
   };
+  invader(OCTOPUS, 738, at(441, 315), 4.5, 0.8);
   invader(SQUID, 505, at(95, 62), 4, 0.8); invader(OCTOPUS, 1335, at(120, 48), 5); invader(CRAB, 1800, at(165, 78), 5);
   invader(CRAB, 1250, at(1150, 892), 4.5, 0.8); invader(OCTOPUS, 1735, at(1090, 880), 4, 0.7);
   // The chase is next to the text, so it is dimmed as in the hero; on a layer of its own, or the ship's parts show through each other.

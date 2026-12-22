@@ -69,7 +69,7 @@ const SETS = {
 function frame(width, height, cut, stub) {
   const w = width - 1, h = height - 1;
   // One shape per corner: on the card's edge inside, `out` pixels wide along the cut, tapering to nothing at both ends.
-  const out = 7, bend = cut - out * (Math.SQRT2 - 1);
+  const out = 5, bend = cut - out * (Math.SQRT2 - 1);
   const corner = [[cut + stub, 0], [cut, 0], [0, cut], [0, cut + stub], [-out, bend], [bend, -out]];
   const shape = (place) => `<path class="accent" d="M${corner.map(([x, y]) => place(x, y).join(' ')).join('L')}Z"/>`;
   return `<svg class="frame" viewBox="0 0 ${width} ${height}"><path class="outline" d="M1 1H${w - cut}L${w} ${cut + 1}V${h}H${cut + 1}L1 ${h - cut}Z"/>

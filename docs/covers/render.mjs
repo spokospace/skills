@@ -48,7 +48,7 @@ const THEMES = {
 const SETS = {
   hub: {
     color: 'blue', name: 'Spoko', text: 'Skills for coding agents<br>in three sets: <b>SEO, Laravel</b><br>and <b>project work</b>.',
-    chips: [], scene: hubScene,
+    chips: [], scene: hubScene, space: true,
     foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
   },
   seo: {
@@ -142,6 +142,56 @@ async function drawAscii({ svg, words, ink, accent, height }) {
   }
 }
 
+/* The game from the hero of spoko.space, stopped in a good moment: runs in the page.
+   Sprites, fighter and colors are the site's own (src/scripts/spaceArt.ts there). */
+async function drawSpace({ height, light }) {
+  const CRAB = ['00100000100', '00010001000', '00111111100', '01101110110', '11111111111', '10111111101', '10100000101', '00011011000'];
+  const OCTOPUS = ['000011110000', '001111111100', '011111111110', '111001001111', '111111111111', '000110011000', '001101101100', '110000000011'];
+  const SQUID = ['00100100', '01111110', '11111111', '11011011', '11111111', '00111100', '01000010', '00100100'];
+  const COLOR = light ? new Map([[CRAB, '#0f9f97'], [OCTOPUS, '#8a93a3'], [SQUID, '#2f9e3b']]) : new Map([[CRAB, '#46e0d8'], [OCTOPUS, '#a3a9b5'], [SQUID, '#5fe06a']]);
+  const canvas = document.querySelector('canvas'), out = canvas.getContext('2d');
+  canvas.width = 3840; canvas.height = height * 2; out.scale(2, 2);
+  const at = (y, wideY) => (height < 1100 ? wideY : y);
+  let state = 7; // fixed, so every run gives the same sky
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  for (let i = 0; i < height / 4; i++) {
+    const size = 1.5 + random() * 3.5, x = random() * 1920, y = random() * height;
+    // A star next to a letter reads as a period, so the text keeps a clear sky.
+    if ((x > 90 && x < 700 && y > at(200, 100) && y < at(770, 640)) || (x > 90 && x < 1030 && y > height - at(240, 190) && y < height - at(130, 70))) continue;
+    out.fillStyle = light ? `rgba(30,52,84,${size / 14})` : `rgba(226,237,250,${size / 6})`;
+    out.fillRect(x, y, size, size);
+  }
+  const invader = (sprite, x, y, k, alpha = 0.95) => {
+    out.fillStyle = out.shadowColor = COLOR.get(sprite); out.globalAlpha = alpha; out.shadowBlur = light ? 0 : 36;
+    sprite.forEach((row, j) => [...row].forEach((cell, i) => { if (cell === '1') out.fillRect(x + (i - row.length / 2) * k, y + (j - 4) * k, k, k); }));
+    out.globalAlpha = 1; out.shadowBlur = 0;
+  };
+  invader(OCTOPUS, 1130, at(120, 48), at(9, 7)); invader(CRAB, 1385, at(105, 44), at(9, 7)); invader(OCTOPUS, 1640, at(130, 52), at(9, 7));
+  invader(SQUID, 720, at(130, 88), 9); invader(CRAB, 1790, at(1130, 895), at(9, 7), 0.8); invader(SQUID, 1240, at(1110, 890), at(7, 6), 0.6);
+  // The one that is hit
+  const hit = { x: 925, y: at(255, 200) }, ship = { x: 800, y: at(860, 655) };
+  const angle = Math.atan2(hit.y - ship.y, hit.x - ship.x), distance = Math.hypot(hit.x - ship.x, hit.y - ship.y);
+  out.fillStyle = out.strokeStyle = out.shadowColor = COLOR.get(CRAB); out.shadowBlur = light ? 0 : 24; out.lineWidth = 5;
+  out.globalAlpha = 0.6; out.beginPath(); out.arc(hit.x, hit.y, 62, 0, 7); out.stroke(); out.globalAlpha = 1;
+  for (let i = 0; i < 26; i++) {
+    const a = random() * 6.28, d = 12 + random() * 78, size = 7 + random() * 9;
+    out.fillRect(hit.x + Math.cos(a) * d - size / 2, hit.y + Math.sin(a) * d - size / 2, size, size);
+  }
+  out.strokeStyle = light ? '#1f86e0' : '#5bb6ff'; out.shadowColor = '#5bb6ff'; out.lineWidth = 9; out.lineCap = 'round';
+  for (let d = 105; d < distance - 95; d += 88) {
+    out.beginPath(); out.moveTo(ship.x + Math.cos(angle) * d, ship.y + Math.sin(angle) * d);
+    out.lineTo(ship.x + Math.cos(angle) * (d + 34), ship.y + Math.sin(angle) * (d + 34)); out.stroke();
+  }
+  out.shadowBlur = 0; out.translate(ship.x, ship.y); out.rotate(angle); out.scale(5, 5);
+  const shape = (color, points) => { out.fillStyle = color; out.beginPath(); points.forEach(([x, y]) => out.lineTo(x, y)); out.closePath(); out.fill(); };
+  shape('rgba(120,200,255,.55)', [[-10, -3.1], [-19, 0], [-10, 3.1]]);
+  shape('#1f86e0', [[1, -3], [-7, -12], [-11, -11], [-6, -3]]);
+  shape('#1f86e0', [[1, 3], [-7, 12], [-11, 11], [-6, 3]]);
+  out.shadowColor = 'rgba(57,160,244,.7)'; out.shadowBlur = 40;
+  shape('#39a0f4', [[15, 0], [2, -4.5], [-9, -4], [-12, -2.5], [-12, 2.5], [-9, 4], [2, 4.5]]);
+  out.shadowBlur = 0; out.fillStyle = '#dff0ff'; out.beginPath(); out.ellipse(2.5, 0, 3, 2, 0, 0, 7); out.fill();
+}
+
 function html(set, theme, height) {
   const t = THEMES[theme], c = COLORS[set.color][theme], wide = height < 1100;
   return `<!doctype html><meta charset="utf-8"><style>
@@ -188,7 +238,7 @@ function html(set, theme, height) {
   .diff p{font-size:28px;font-weight:600;margin:18px 0 38px}.diff p b{display:inline-block;font-size:23px;padding:6px 14px;margin-right:14px;color:${theme === 'dark' ? '#04101a' : '#fff'};background:${t.bad}}.diff p.note b{background:${c.a}}
   canvas{position:absolute;inset:0;width:100%;height:100%}
   .on-ascii .stage{left:1130px;top:${wide ? 268 : 500}px;width:820px;transform:${wide ? 'scale(.68)' : 'scale(.74)'} perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
-  </style>${set.ascii ? '<body class="on-ascii"><canvas></canvas>' : ''}
+  </style><body${set.ascii ? ' class="on-ascii"' : ''}>${set.ascii || set.space ? '<canvas></canvas>' : ''}
   <div class="left"><div class="eyebrow">Agent skills</div><h1>${set.name}<span>Skills</span></h1><div class="text">${set.text}</div></div>
   <div class="stage"><div class="panel">${set.scene(theme)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
   <div class="foot">${set.foot.map(([icon, label, name, cls = '']) => `<div><i class="${cls}">${logo(icon)}</i><span><small>${label}</small><strong>${name}</strong></span></div>`).join('')}
@@ -204,8 +254,9 @@ await Promise.all(wanted.flatMap((name) => [['light', 1280], ['dark', 1280], ['s
   const page = await browser.newPage({ viewport: { width: 1920, height } });
   await page.setContent(html(SETS[name], kind === 'light' ? 'light' : 'dark', height));
   await page.evaluate(() => document.fonts.ready);
-  const { ascii, color } = SETS[name], theme = kind === 'light' ? 'light' : 'dark';
+  const { ascii, space, color } = SETS[name], theme = kind === 'light' ? 'light' : 'dark';
   if (ascii) await page.evaluate(drawAscii, { svg: logo(ascii.logo), words: ascii.words, ink: THEMES[theme].ink, accent: COLORS[color][theme].a, height });
+  if (space) await page.evaluate(drawSpace, { height, light: theme === 'light' });
   const picture = sharp(await page.screenshot());
   const file = join(HERE, `${name}-${kind}.${kind === 'social' ? 'png' : 'webp'}`);
   await (kind === 'social' ? picture.resize(1280, 640).png({ compressionLevel: 9 }) : picture.webp({ quality: 88 })).toFile(file);

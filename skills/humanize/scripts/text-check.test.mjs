@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('prose-check.mjs', import.meta.url));
+const script = fileURLToPath(new URL('text-check.mjs', import.meta.url));
 
 function setup(t, config, files = {}) {
-  const folder = mkdtempSync(join(tmpdir(), 'edit-prose-'));
+  const folder = mkdtempSync(join(tmpdir(), 'humanize-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const git = (...args) => {
     const { status, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: folder, encoding: 'utf8' });
@@ -20,7 +20,7 @@ function setup(t, config, files = {}) {
     writeFileSync(join(folder, name), text);
   };
   git('init', '-q', '-b', 'main');
-  if (config) write('.edit-prose.json', JSON.stringify(config));
+  if (config) write('.humanize.json', JSON.stringify(config));
   for (const [name, text] of Object.entries(files)) write(name, text);
   git('add', '-A');
   git('commit', '-q', '--allow-empty', '-m', 'start');

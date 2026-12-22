@@ -1,10 +1,13 @@
 ---
-name: edit-prose
-description: Edit prose so that it reads as if a careful person wrote it - remove the marks of AI writing (inflated claims, "not X but Y", forced triads, staccato punchlines, stock phrases), fix grammar, punctuation, wording and calques, and keep every fact and the author's voice. Detailed rules for Polish and English, a method for any other language. Use as the last step of every article, landing page, translation, newsletter, post, product description, README or longer e-mail you write or change, and when asked to humanize, de-AI, proofread, polish or edit a text (zredaguj, popraw styl, usuń ślady AI). Includes a check script for repositories, a Stop hook and a pre-push gate. Not for code, commit messages or translating.
+name: humanize
+description: Humanize and edit a text so that it reads as if a careful person wrote it - remove the marks of AI writing (inflated claims, "not X but Y", forced triads, staccato punchlines, stock phrases), fix grammar, punctuation, wording and calques, and keep every fact and the author's voice. Detailed rules for Polish and English, a method for any other language. Use as the last step of every article, landing page, translation, newsletter, post, product description, README or longer e-mail you write or change, and when asked to humanize, de-AI, proofread, polish or edit a text (zredaguj, popraw styl, usuń ślady AI). Includes a check script for repositories, a Stop hook and a pre-push gate. Not for code, commit messages or translating.
 license: MIT
 ---
 
-# Edit prose
+# Humanize a text
+
+The goal is a better text for the reader: correct, specific and in the author's voice. It is not to get past AI
+detectors, and the skill promises nothing about them.
 
 A second reading that rewrites. A draft of a model is usually correct and still reads like a model: the sentences
 are built the same way, everything is important, nothing is specific. Changing single words does not cure that.
@@ -12,7 +15,7 @@ are built the same way, everything is important, nothing is specific. Changing s
 ## 1. Read first
 
 1. **The whole text**, before changing anything. Note what it claims, for whom, and in what tone.
-2. **The project's rules:** `.edit-prose.json` in the repository root (language, voice, dashes, protected terms,
+2. **The project's rules:** `.humanize.json` in the repository root (language, voice, dashes, protected terms,
    banned phrases) and the style notes in the agent instructions. They win over everything below.
 3. **The references** for the language of the text:
    - always [references/every-language.md](references/every-language.md);
@@ -75,8 +78,8 @@ Read the result from the start, as the reader who has never seen the original:
 In a repository then run the script on the files. Fix every error; read each warning and decide.
 
 ```bash
-node <this skill's directory>/scripts/prose-check.mjs check <files>
-node <this skill's directory>/scripts/prose-check.mjs done <files>
+node <this skill's directory>/scripts/text-check.mjs check <files>
+node <this skill's directory>/scripts/text-check.mjs done <files>
 ```
 
 `done` records that this exact version was edited, and the hook asks for it. Never call it without the reading above.
@@ -99,7 +102,7 @@ An instruction gets forgotten in a long session. Two small gates do not:
 | pre-push | stops errors in changed lines, so old texts block nobody | every agent and person |
 
 Neither can tell whether a text is good. The first makes sure it was edited, the second catches what is certain.
-Setup, with the format of `.edit-prose.json`: [references/setup.md](references/setup.md).
+Setup, with the format of `.humanize.json`: [references/setup.md](references/setup.md).
 
 ## Credits
 

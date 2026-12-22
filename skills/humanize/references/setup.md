@@ -3,12 +3,12 @@
 Needs Node 20 or newer. Commit the skill to the repository, so that cloud sessions, containers and hooks have it:
 
 ```bash
-npx skills add spokospace/skills --skill edit-prose --agent claude-code --agent codex --copy
+npx skills add spokospace/skills --skill humanize --agent claude-code --agent codex --copy
 ```
 
-Look where it was put; the paths below assume `.claude/skills/edit-prose`.
+Look where it was put; the paths below assume `.claude/skills/humanize`.
 
-## 1. `.edit-prose.json` in the repository root
+## 1. `.humanize.json` in the repository root
 
 ```json
 {
@@ -35,7 +35,7 @@ A new project starts with `texts` only. Add a ban when the same mistake comes ba
 ## 2. pre-push
 
 ```sh
-node .claude/skills/edit-prose/scripts/prose-check.mjs check || exit 1
+node .claude/skills/humanize/scripts/text-check.mjs check || exit 1
 ```
 
 Without files it reads the lines changed since the branch left `origin/main` (another base: `--base <ref>`), also in
@@ -49,7 +49,7 @@ In `.claude/settings.json`:
 {
   "hooks": {
     "Stop": [{ "hooks": [{ "type": "command",
-      "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/edit-prose/scripts/prose-check.mjs\" hook" }] }]
+      "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/humanize/scripts/text-check.mjs\" hook" }] }]
   }
 }
 ```
@@ -62,7 +62,7 @@ once per turn, so a session that cannot do it still ends. The records are in the
 In `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
-**Edit every text.** Each new, changed or translated text ends with the `edit-prose` skill, after the facts are
+**Edit every text.** Each new, changed or translated text ends with the `humanize` skill, after the facts are
 final and before the build.
 ```
 

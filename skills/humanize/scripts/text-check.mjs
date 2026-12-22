@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Finds what is certainly or probably wrong in prose, and remembers which texts were edited.
-// Usage: node prose-check.mjs check [files…] [--base <ref>]   without files: the lines changed since the base
-//        node prose-check.mjs done <files…>                   records that these versions were edited
-//        node prose-check.mjs hook                            Stop hook of Claude Code: asks for the missing edits
+// Usage: node text-check.mjs check [files…] [--base <ref>]   without files: the lines changed since the base
+//        node text-check.mjs done <files…>                   records that these versions were edited
+//        node text-check.mjs hook                            Stop hook of Claude Code: asks for the missing edits
 // Exit 0 = no errors (warnings are printed), 1 = errors, 2 = wrong call; in hook mode 2 = keep working.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const CONFIG = '.edit-prose.json';
+const CONFIG = '.humanize.json';
 // \b knows only ASCII letters, so „że” would end inside a word.
 const word = (source) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`, 'giu');
 
@@ -39,7 +39,7 @@ const CLUSTERS = [
 ];
 
 const usage = (message) => {
-  console.error(`${message}\nUsage: prose-check.mjs check [files…] [--base <ref>] | done <files…> | hook`);
+  console.error(`${message}\nUsage: text-check.mjs check [files…] [--base <ref>] | done <files…> | hook`);
   process.exit(2);
 };
 const git = (...args) => {
@@ -171,7 +171,7 @@ function check(project, files, base) {
 // ---------------------------------------------------------------- Record of edited versions
 
 const recordFile = () => {
-  const path = git('rev-parse', '--git-path', 'edit-prose.json')?.trim();
+  const path = git('rev-parse', '--git-path', 'humanize.json')?.trim();
   return path ? resolve(path) : usage('Not a git repository: there is nothing to record');
 };
 const readRecord = () => {
@@ -205,7 +205,7 @@ function hook(project, base) {
   const missing = [...changedTexts(project, base).keys()].filter((name) => record[name] !== hashOf(join(project.root, name)));
   if (!missing.length) return 0;
   console.error(`These texts changed and were not edited in their current version:\n${missing.map((name) => `- ${name}`).join('\n')}\n`
-    + 'Use the edit-prose skill on them, limited to what this branch changed, then record them with "prose-check.mjs done". '
+    + 'Use the humanize skill on them, limited to what this branch changed, then record them with "text-check.mjs done". '
     + 'If a text is unfinished or not yours, say so in the final message instead.');
   return 2;
 }

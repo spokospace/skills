@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Finds what is certainly or probably wrong in prose, and remembers which texts were edited.
 // Usage: node text-check.mjs check [files…] [--base <ref>]   without files: the lines changed since the base
+//        node text-check.mjs check --at <commit>             the same for a commit, as it is there (pre-push)
 //        node text-check.mjs done <files…>                   records that these versions were edited
 //        node text-check.mjs hook                            Stop hook of Claude Code: asks for the missing edits
 // Exit 0 = no errors (warnings are printed), 1 = errors, 2 = wrong call; in hook mode 2 = keep working.
@@ -39,7 +40,7 @@ const CLUSTERS = [
 ];
 
 const usage = (message) => {
-  console.error(`${message}\nUsage: text-check.mjs check [files…] [--base <ref>] | done <files…> | hook`);
+  console.error(`${message}\nUsage: text-check.mjs check [files…] [--base <ref>] [--at <commit>] | done <files…> | hook [--base <ref>]`);
   process.exit(2);
 };
 const git = (...args) => {
@@ -74,7 +75,7 @@ function readProject() {
     return {
       root, found: true, terms,
       texts: texts.map((text) => ({ ...text, match: globToRegExp(text.files) })),
-      banned: banned.map(({ pattern, instead, language }) => ['error', language ? [language] : null, new RegExp(pattern, 'giu'), `banned in this project${instead ? `, instead: ${instead}` : ''}`]),
+      banned: banned.map(({ pattern, instead, language }) => ['error', language ? [language] : null, word(pattern), `banned in this project${instead ? `, instead: ${instead}` : ''}`]),
     };
   } catch (error) {
     return usage(`${CONFIG}: ${error.message}`);
@@ -85,20 +86,30 @@ const polish = (text) => (text.match(/[ąćęłńóśźż]/gi)?.length ?? 0) / (
 const english = (text) => (text.match(/\b(?:the|and|of|is|to)\b/gi)?.length ?? 0) / (text.split(/\s+/).length || 1) > 0.06;
 const detect = (text) => (polish(text) ? 'pl' : english(text) ? 'en' : 'other');
 
-/** Files of the project's texts changed since the base, with the changed lines; null stands for a new file. */
-function changedTexts(project, base) {
-  const from = git('merge-base', base, 'HEAD')?.trim();
+/**
+ * Files of the project's texts changed since the base, with the added lines (none when text was only removed); null
+ * stands for a new file. With `at` as it is in that commit, otherwise in the working tree.
+ */
+function changedTexts(project, base, at) {
+  const from = git('merge-base', base, at ?? 'HEAD')?.trim();
   if (!from) usage(`Cannot find ${base}: fetch it or pass --base <ref>`);
   const split = (text) => (text ?? '').split('\0').filter(Boolean);
-  const at = ['-C', project.root];
+  const here = ['-C', project.root, '--literal-pathspecs'];
+  const range = at ? [from, at] : [from];
   const wanted = (file) => project.texts.some(({ match }) => match.test(file));
-  const lines = new Map(split(git(...at, 'ls-files', '-z', '--others', '--exclude-standard')).filter(wanted).map((file) => [file, null]));
-  for (const file of split(git(...at, 'diff', '--name-only', '-z', '--diff-filter=AMR', from)).filter(wanted)) {
+  const lines = new Map((at ? [] : split(git(...here, 'ls-files', '-z', '--others', '--exclude-standard'))).filter(wanted).map((file) => [file, null]));
+  const changes = split(git(...here, 'diff', '--name-status', '-z', '-M', '--diff-filter=AMR', ...range));
+  while (changes.length) {
+    // A renamed file comes with both names, and git needs both to see that the rest of the text is old.
+    const names = changes.splice(0, changes[0].startsWith('R') ? 3 : 2).slice(1);
+    const file = names.at(-1);
+    if (!wanted(file)) continue;
     const changed = new Set();
-    for (const [, start, count = '1'] of git(...at, 'diff', '-U0', '--no-ext-diff', '--no-color', '-M', from, '--', file).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
+    const hunks = [...git(...here, 'diff', '-U0', '--no-ext-diff', '--no-color', '-M', ...range, '--', ...names).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)];
+    for (const [, start, count = '1'] of hunks) {
       for (let line = 0; line < Number(count); line += 1) changed.add(Number(start) + line);
     }
-    if (changed.size) lines.set(file, changed);
+    if (hunks.length) lines.set(file, changed);
   }
   return lines;
 }
@@ -110,7 +121,7 @@ function mask(text, terms) {
   const blank = (part) => part.replace(/[^\n]/g, ' ');
   const escaped = terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   return [
-    /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, // code
+    /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[^\n]*$/gm, // code, also in a list
     /<(script|style|pre|code)\b[\s\S]*?<\/\1>/gi,
     /<Sources\b[\s\S]*?\/>/g, // titles of other people's pages
     /<!--[\s\S]*?-->|\{\/\*[\s\S]*?\*\/\}/g,
@@ -146,17 +157,19 @@ function inspect(name, text, project, lines) {
   return { language, found: found.sort((a, b) => a.line - b.line) };
 }
 
-function check(project, files, base) {
+function check(project, files, base, at) {
+  if (files.length && at) usage('--at checks the changed texts of a commit, without files');
   if (!files.length && !project.texts.length) usage(`Name the files, or list the project's texts in ${CONFIG}`);
   const targets = files.length
     ? new Map(files.map((file) => [relative(project.root, resolve(file)).replaceAll('\\', '/'), null]))
-    : changedTexts(project, base);
+    : changedTexts(project, base, at);
   const total = { error: 0, warning: 0 };
   const unknown = [];
   for (const [name, lines] of targets) {
     const file = join(project.root, name);
-    if (!existsSync(file)) usage(`No such file: ${name}`);
-    const { language, found } = inspect(name, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), project, lines);
+    if (!at && !existsSync(file)) usage(`No such file: ${name}`);
+    const text = at ? git('show', `${at}:${name}`) : readFileSync(file, 'utf8');
+    const { language, found } = inspect(name, text.replace(/\r\n/g, '\n'), project, lines);
     if (!['pl', 'en'].includes(language)) unknown.push(name);
     for (const { level, line, what, advice } of found) {
       total[level] += 1;
@@ -214,13 +227,13 @@ function hook(project, base) {
 
 let call;
 try {
-  call = parseArgs({ allowPositionals: true, options: { base: { type: 'string', default: 'origin/main' } } });
+  call = parseArgs({ allowPositionals: true, options: { base: { type: 'string', default: 'origin/main' }, at: { type: 'string' } } });
 } catch (error) {
   usage(error.message);
 }
-const { values: { base }, positionals: [command, ...files] } = call;
+const { values: { base, at }, positionals: [command, ...files] } = call;
 const project = readProject();
-if (command === 'check') process.exitCode = check(project, files, base);
+if (command === 'check') process.exitCode = check(project, files, base, at);
 else if (command === 'done' && files.length) process.exitCode = done(project, files);
 else if (command === 'hook' && !files.length) process.exitCode = hook(project, base);
 else usage('Wrong call');

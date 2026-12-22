@@ -47,8 +47,9 @@ example, a number, an experience or a feeling. Shorten the sentence to what it r
 the missing fact for the author. An invented detail is worse than any cliché. The same goes for a sentence that
 contradicts itself: keep the part that makes sense and list the rest.
 
-**The narrator:** when a solo author writes "we", change it to "I" in any language, unless the text shows that
-somebody else took part. Say so in the report.
+**The narrator:** when a solo author writes "we", change it to "I" in any language where the author means
+themselves. Keep "we" where somebody else took part, or where the text leaves open whether they did, and list those
+places.
 
 ## 3. Rewrite
 

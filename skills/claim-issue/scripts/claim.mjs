@@ -5,7 +5,7 @@
 //        node claim.mjs beat <number> --repo <owner/name> --run <run id>
 //        node claim.mjs release <number> --repo <owner/name> --run <run id> --outcome <text>
 //        node claim.mjs list --repo <owner/name>
-// Exit 0 = yours, free or done; 1 = GitHub error, nothing is reserved; 2 = wrong call; 3 = do not start or stop working.
+// Exit 0 = yours, free or done; 1 = GitHub error, the claim failed; 2 = wrong call; 3 = do not start or stop working.
 // Talks to GitHub only through `gh api` (REST), which also works where GraphQL is refused.
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -55,19 +55,25 @@ const oneLine = (text) => text.replace(/[\s`]+/g, ' ').trim();
 /**
  * The live claims, oldest first. The fields are those of the om-* skills, so both sides see each other;
  * a claim comment from before those fields existed counts too, under the name "comment-<id>".
+ * Apps count although GitHub gives them no association: only the owner can install one. The first line has to be
+ * that of a claim, so a review bot that quotes one reserves nothing.
+ * A takeover is stated in the comment of the new run, whatever its state is now. The old comment decides nothing:
+ * a late sign of life of the old run may write "active" into it again.
  */
 function claims(repo, number) {
-  return list(`repos/${repo}/issues/${number}/comments`)
-    .filter(({ body, user, author_association: role }) => (TRUSTED.includes(role) || user?.type === 'Bot')
-      && (field(body ?? '', 'Claim-State') ?? (/^🤖 Claiming this /.test(body ?? '') ? 'active' : '')) === 'active')
+  const all = list(`repos/${repo}/issues/${number}/comments`)
+    .filter(({ body, user, author_association: role }) => (TRUSTED.includes(role) || user?.type === 'Bot') && /^🤖 Claiming this /.test(body ?? ''))
     .map(({ id, body, user, updated_at: seen }) => ({
       id, body, seen,
+      state: field(body, 'Claim-State') ?? 'active',
       run: field(body, 'Claim-Run') ?? `comment-${id}`,
       agent: field(body, 'Claim-Agent') ?? user.login,
       branch: field(body, 'Claim-Branch'),
+      replaces: field(body, 'Claim-Replaces'),
       stale: hoursSince(seen) > STALE_HOURS,
-    }))
-    .sort((a, b) => a.id - b.id);
+    }));
+  const replaced = new Set(all.map(({ replaces }) => replaces));
+  return all.filter(({ state, run }) => state === 'active' && !replaced.has(run)).sort((a, b) => a.id - b.id);
 }
 
 const describe = (claim) => `run ${claim.run} (${claim.agent}${claim.branch ? `, branch ${claim.branch}` : ''}), `
@@ -95,11 +101,13 @@ function obstacles(repo, number, item) {
   if (open.length) found.push({ soft: true, text: `it waits for ${open.map((one) => one.html_url).join(', ')}` });
   else if (hasLabel(item, 'blocked')) found.push({ soft: true, text: 'it has the "blocked" label' });
 
-  const closes = new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:${repo}|https://github\\.com/${repo}/issues/)?#?${number}\\b`, 'i');
+  // A bare "#7" means the repository of the pull request, which can be another one.
+  const closes = (pull) => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:${repo}#|https://github\\.com/${repo}/issues/${
+    pull.html_url.toLowerCase().startsWith(`https://github.com/${repo}/pull/`.toLowerCase()) ? '|#' : ''})${number}\\b`, 'i').test(pull.body ?? '');
   const pulls = list(`repos/${repo}/issues/${number}/timeline`)
     .filter(({ event }) => event === 'cross-referenced')
     .map(({ source }) => source?.issue)
-    .filter((one) => one?.pull_request && one.state === 'open' && closes.test(one.body ?? ''));
+    .filter((one) => one?.pull_request && one.state === 'open' && closes(one));
   const urls = [...new Set(pulls.map((one) => one.html_url))];
   if (urls.length) found.push({ soft: true, text: `an open pull request already closes it: ${urls.join(', ')} (to continue that work, claim the pull request)` });
   return found;
@@ -150,19 +158,19 @@ function claim(repo, number, { agent = 'an agent', branch, 'take-over': target, 
 
   const run = randomUUID();
   const actor = api('GET', 'user').login;
-  const mine = api('POST', `${path}/comments`, {
-    body: [
-      `🤖 Claiming this ${item.pull_request ? 'PR' : 'issue'} — starting \`claim-issue\` run. Started: ${new Date().toISOString()}.`,
-      '',
-      `Claim-Run: ${run}`,
-      `Claim-Actor: ${actor}`,
-      `Claim-Agent: ${oneLine(agent)}`,
-      ...(branch ? [`Claim-Branch: ${oneLine(branch)}`] : []),
-      'Claim-State: active',
-    ].join('\n'),
-  });
+  const body = [
+    `🤖 Claiming this ${item.pull_request ? 'PR' : 'issue'} — starting \`claim-issue\` run. Started: ${new Date().toISOString()}.`,
+    '',
+    `Claim-Run: ${run}`,
+    `Claim-Actor: ${actor}`,
+    `Claim-Agent: ${oneLine(agent)}`,
+    ...(branch ? [`Claim-Branch: ${oneLine(branch)}`] : []),
+    ...(old ? [`Claim-Replaces: ${old.run}`] : []),
+    'Claim-State: active',
+  ].join('\n');
+  let mine;
   try {
-    if (old) close(repo, old, 'withdrawn', `Taken over by run ${run}.`);
+    mine = api('POST', `${path}/comments`, { body });
     // Two runs can pass the checks above in the same second. Each has posted by now, and the older comment wins.
     // The second look covers a comment or a lock that GitHub showed late.
     for (let look = 0; look < 2; look += 1) {
@@ -175,12 +183,20 @@ function claim(repo, number, { agent = 'an agent', branch, 'take-over': target, 
     }
     setLabel(repo, number);
   } catch (error) {
+    // GitHub may have saved the comment although its answer got lost, so the run id decides. Without the comment
+    // the claim it was to replace is live again, and the same takeover can be repeated.
     try {
-      api('DELETE', `repos/${repo}/issues/comments/${mine.id}`);
+      mine ??= claims(repo, number).find((one) => one.run === run);
+      if (mine) api('DELETE', `repos/${repo}/issues/comments/${mine.id}`);
     } catch (failed) {
-      error.message += `\nThe claim comment ${mine.html_url} is still there, remove it: ${failed.message}`;
+      error.message += `\nA comment with "Claim-Run: ${run}" may still be on ${repo}#${number}; remove it before you try again: ${failed.message}`;
     }
     throw error;
+  }
+  if (old) {
+    try {
+      close(repo, old, 'withdrawn', `Taken over by run ${run}.`);
+    } catch { /* Only for people and the om-* skills: the new comment already ends the old claim. */ }
   }
   console.log(`Claimed ${repo}#${number}\nRun: ${run}`);
 }
@@ -197,6 +213,7 @@ function beat(repo, number, run) {
   const now = `Last sign of life: ${new Date().toISOString()}`;
   const body = /^Last sign of life: .*$/m.test(mine.body) ? mine.body.replace(/^Last sign of life: .*$/m, now) : `${mine.body}\n\n${now}`;
   api('PATCH', `repos/${repo}/issues/comments/${mine.id}`, { body });
+  own(repo, number, run); // somebody may have taken it over in between
   setLabel(repo, number);
   console.log(`Still yours: ${repo}#${number}`);
 }

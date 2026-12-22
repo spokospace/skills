@@ -9,8 +9,8 @@ The second needs a reading of its own.
 subordination. Join neighbors linked by "bo", "więc", "ale", "który", "żeby". Do not join everything: one short
 sentence among long ones works.
 
-- „Strona ładuje się wolno. Klienci odchodzą. Tracisz zamówienia.” → „Strona ładuje się tak wolno, że klienci odchodzą
-  i tracisz zamówienia.”
+- „Strona ładuje się wolno. Klienci odchodzą. Tracisz przez to zamówienia.” → „Strona ładuje się wolno, a klienci
+  odchodzą, przez co tracisz zamówienia.” Do not add a cause the text does not state: „tak wolno, że odchodzą” would.
 - „To nie jest zwykły audyt. To jest plan działania.” → „Z audytu wychodzisz z planem działania.”
 
 **Every sentence has a finite verb.** „Od pomysłu do wdrożenia. Bez zbędnych formalności.” is a slogan, not a sentence.

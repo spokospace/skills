@@ -1,4 +1,5 @@
 // A stand-in for `gh api` used by the tests: keeps one repository, o/r, in the JSON file named by FAKE_GH_STATE.
+// `lose` saves a posted comment but fails the call. `takeover` is a comment that appears just before a comment is changed.
 // `rival` is a comment of another run that appears together with the next posted one: id 1 is older, id 1e6 newer.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -32,6 +33,8 @@ if (rest === 'issues') end(0, page(item.labels.includes('in-progress') ? [view()
 const comment = rest.match(/^issues\/comments\/(\d+)$/);
 if (comment) {
   const index = state.comments.findIndex(({ id }) => id === Number(comment[1]));
+  if (method === 'PATCH' && state.takeover) state.comments.push(state.takeover);
+  delete state.takeover;
   if (method === 'DELETE') state.comments.splice(index, 1);
   else Object.assign(state.comments[index], data, { updated_at: now });
   end(0, {});
@@ -41,7 +44,7 @@ if (!sub) end(0, view());
 if (sub === 'comments' && method === 'POST') {
   const mine = { id: 1000 + state.comments.length, user: { login: 'me' }, author_association: 'OWNER', updated_at: now, html_url: 'url', ...data };
   state.comments.push(mine, ...(state.rival ? [{ ...mine, ...state.rival }] : []));
-  end(0, mine);
+  end(...(state.lose ? [1, 502] : [0, mine]));
 }
 if (sub === 'comments') end(0, page(state.comments));
 if (sub === 'labels') {

@@ -48,7 +48,7 @@ Frequent in translations from Polish and in English by Polish speakers. Correct 
 | "I recommend you to use", "How it looks like" | "I recommend using", "What it looks like" |
 | "on the picture", "on the website you can find" | "in the picture", "the website has" |
 | comma before "that": "I think, that" | none |
-| "2.500,00 zł", "5 000 zł" | "PLN 2,500" |
+| "2.500,00 zł", "5 000 zł" | "PLN 2,500", "PLN 5,000" |
 | long sentences with the main point at the end | split; the point goes first |
 | "positioning" (= pozycjonowanie), "realization" (= realizacja) | "SEO", "project" |
 

@@ -76,6 +76,28 @@ test('an abandoned claim can be taken over, a live one only with --force', (t) =
   assert.equal(live.call('claim', '7', '--take-over', 'live', '--force').status, 0);
 });
 
+test('a sign of life that crosses a takeover does not bring the old claim back', (t) => {
+  const fresh = claimed('new', { id: 9 });
+  fresh.body += '\nClaim-Replaces: old';
+  const gh = setup(t, { comments: [claimed('old')], takeover: fresh });
+  const { status, text } = gh.call('beat', '7', '--run', 'old');
+  assert.equal(status, 3, text);
+  assert.match(gh.state().comments[0].body, /Claim-State: active/);
+  assert.equal(gh.call('beat', '7', '--run', 'new').status, 0);
+});
+
+test('a takeover that fails leaves the old claim, so it can be repeated', (t) => {
+  const gh = setup(t, { comments: [claimed('old', { updated_at: ago(30) })], dropLabels: true });
+  for (let attempt = 0; attempt < 2; attempt += 1) assert.equal(gh.call('claim', '7', '--take-over', 'old').status, 1);
+  assert.deepEqual(gh.state().comments.map(({ body }) => /Claim-Run: old[\s\S]*active/.test(body)), [true]);
+});
+
+test('a claim whose answer got lost is removed by its run id', (t) => {
+  const gh = setup(t, { lose: true });
+  assert.equal(gh.call('claim', '7').status, 1);
+  assert.equal(gh.state().comments.length, 0);
+});
+
 test('claims without a run id, a bare label and the lock of the om-* skills count', (t) => {
   refused(setup(t, { comments: [claimed('', { body: '🤖 Claiming this issue — starting `om-fix` run.' })] }), /comment-5/);
   const label = setup(t, { item: { labels: ['in-progress'] } });
@@ -86,7 +108,11 @@ test('claims without a run id, a bare label and the lock of the om-* skills coun
 });
 
 test('a comment of an outsider reserves nothing', (t) => {
-  assert.equal(setup(t, { comments: [claimed('fake', { author_association: 'NONE' })] }).call('claim', '7').status, 0);
+  const outside = { author_association: 'NONE' };
+  const bot = { ...outside, user: { login: 'app[bot]', type: 'Bot' } };
+  assert.equal(setup(t, { comments: [claimed('fake', outside)] }).call('claim', '7').status, 0);
+  assert.equal(setup(t, { comments: [claimed('quote', { ...bot, body: `Review:\n\n${claimed('quote').body}` })] }).call('claim', '7').status, 0);
+  refused(setup(t, { comments: [claimed('app', bot)] }), /run app/);
 });
 
 test('closed, epic, blocked, assigned and already solved issues are refused', (t) => {
@@ -98,9 +124,10 @@ test('closed, epic, blocked, assigned and already solved issues are refused', (t
   refused(setup(t, { item: { labels: ['blocked'] } }), /"blocked" label/);
   refused(setup(t, { item: { assignees: [{ login: 'ann' }] } }), /assigned to ann/);
   assert.equal(setup(t, { item: { assignees: [{ login: 'me' }] } }).call('claim', '7').status, 0);
-  const pull = (body, state = 'open') => [{ event: 'cross-referenced', source: { issue: { pull_request: {}, state, body, html_url: 'url/9' } } }];
-  for (const body of ['Fixes #7', 'closes o/r#7', 'Resolves https://github.com/o/r/issues/7.']) refused(setup(t, { timeline: pull(body) }), /url\/9/);
-  for (const timeline of [pull('Fixes #70'), pull('See #7'), pull('Fixes #7', 'closed')]) assert.equal(setup(t, { timeline }).call('claim', '7').status, 0);
+  const pull = (body, state = 'open', repo = 'o/r') => [{ event: 'cross-referenced', source: { issue: { pull_request: {}, state, body, html_url: `https://github.com/${repo}/pull/9` } } }];
+  for (const body of ['Fixes #7', 'closes o/r#7', 'Resolves https://github.com/o/r/issues/7.']) refused(setup(t, { timeline: pull(body) }), /o\/r\/pull\/9/);
+  refused(setup(t, { timeline: pull('Fixes o/r#7', 'open', 'a/b') }), /a\/b\/pull\/9/);
+  for (const timeline of [pull('Fixes #70'), pull('See #7'), pull('Fixes #7', 'closed'), pull('Fixes #7, see o/r#7', 'open', 'a/b')]) assert.equal(setup(t, { timeline }).call('claim', '7').status, 0);
 });
 
 test('a claim that cannot be completed is withdrawn and reported as an error', (t) => {

@@ -29,7 +29,7 @@ Rows marked *cluster* mean nothing alone; act when they repeat or stand next to 
 | Mark | What to do |
 |---|---|
 | "Crucial", "groundbreaking", "plays a key role", "marks a turning point" | Say what it changes, or drop the claim |
-| "Studies show", "experts agree" without a source | Name the source from the text; if there is none, cut the sentence and list it as missing |
+| "Studies show", "experts agree" without a source | Name the source from the text; if there is none, list it as missing. A specific claim stays without the phrase; a general one goes |
 | Sales language where nobody sells: "seamless", "powerful", "effortless" | The feature itself, without the adjective |
 | False range: "from startups to corporations" | List what is meant |
 | "Serves as", "stands as", "boasts" and their equivalents | "Is", "has" |

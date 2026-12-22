@@ -54,7 +54,7 @@ test('chatbot leftovers are errors in every language', (t) => {
 
 test('code, quotations, addresses and protected terms are not the author\'s prose', (t) => {
   const { check } = setup(t, { ...pl, terms: ['serwer dedykowany'] });
-  const text = ['```', 'narazie — kod', '```', '`wogóle`', '> narazie – cytat', 'Napisał „narazie — nie”.', 'https://example.com/a–b',
+  const text = ['```', 'narazie — kod', '```', '- lista', '  ```', '  narazie — kod', '  ```', '`wogóle`', '> narazie – cytat', 'Napisał „narazie — nie”.', 'https://example.com/a–b',
     'import x from "./narazie"', '<Sources items={[{ title: "A — B" }]} />', 'Serwer dedykowany działa.'].join('\n');
   const result = check(text, 'pl/a.mdx');
   assert.match(result.text, /0 errors, 0 warnings/);
@@ -76,8 +76,9 @@ test('a construction is reported when it repeats, not once', (t) => {
 });
 
 test('the project can ban phrases for one language', (t) => {
-  const { check } = setup(t, { ...pl, banned: [{ pattern: '\\bnasz zespół', language: 'pl', instead: 'ja' }] });
+  const { check } = setup(t, { ...pl, banned: [{ pattern: 'nasz zespół', language: 'pl', instead: 'ja' }] });
   assert.match(check('Robi to nasz zespół.', 'pl/a.md').text, /error.*instead: ja/);
+  assert.match(check('Robi to nasz zespółek.', 'pl/a.md').text, /0 errors/);
 });
 
 test('without files only changed lines of the project\'s texts count, committed or not', (t) => {
@@ -92,6 +93,34 @@ test('without files only changed lines of the project\'s texts count, committed 
   write('pl/nowy tekst.md', 'narazie');
   assert.match(check().text, /2 texts, 2 errors/);
   assert.equal(call(['check', '--base', 'gone']).status, 2);
+});
+
+test('a renamed text is not new, and text that was only removed still needs the hook', (t) => {
+  const old = `narazie\n${'linia\n'.repeat(9)}`;
+  const { git, write, call } = setup(t, pl, { 'pl/old.md': old, 'pl/b.md': 'Raz.\n\nDwa.\n' });
+  git('checkout', '-q', '-b', 'work');
+  git('mv', 'pl/old.md', 'pl/[new].md');
+  assert.match(call(['check', '--base', 'main']).text, /^0 texts/);
+  write('pl/[new].md', `${old}wogóle\n`);
+  assert.match(call(['check', '--base', 'main']).text, /\[new\]\.md:11[\s\S]*1 texts, 1 errors/);
+  write('pl/[new].md', old);
+  write('pl/b.md', 'Raz.\n');
+  assert.match(call(['check', '--base', 'main']).text, /1 texts, 0 errors/);
+  assert.match(call(['hook', '--base', 'main'], '{}').text, /- pl\/b\.md/);
+});
+
+test('--at checks what is in the commit, not in the working tree', (t) => {
+  const { git, write, call } = setup(t, pl, { 'pl/a.md': 'Raz.\n' });
+  git('checkout', '-q', '-b', 'work');
+  write('pl/a.md', 'narazie\n');
+  git('commit', '-qam', 'error');
+  write('pl/a.md', 'na razie\n');
+  write('pl/untracked.md', 'narazie\n');
+  assert.match(call(['check', '--base', 'main', '--at', 'HEAD']).text, /pl\/a\.md:1[\s\S]*1 texts, 1 errors/);
+  git('commit', '-qam', 'correction');
+  assert.equal(call(['check', '--base', 'main', '--at', 'HEAD']).status, 0);
+  assert.equal(call(['check', '--base', 'main', '--at', 'gone']).status, 2);
+  assert.equal(call(['check', 'pl/a.md', '--at', 'HEAD']).status, 2);
 });
 
 test('the hook asks for texts not edited in their current version, once', (t) => {

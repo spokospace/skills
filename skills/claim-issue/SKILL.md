@@ -22,7 +22,8 @@ node claim.mjs claim <number> --repo <owner/name> --agent "<tool and session>" -
   later that the claim is yours.
 - **Exit 3:** do not start. The output says who works on it or what it waits for. Take another issue, or report it
   and stop. Do not "help", and do not prepare a second solution.
-- **Exit 1:** GitHub refused something and nothing is reserved. Do not start without a claim.
+- **Exit 1:** the claim failed. Do not start without one. When the output names a comment that may be left behind,
+  remove it first; then try again.
 
 Claim one issue at a time, the one you start now. Claim a pull request the same way before you push to one that
 your run did not open. An epic is not claimed: take one of its open sub-issues.

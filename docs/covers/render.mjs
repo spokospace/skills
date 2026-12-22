@@ -180,20 +180,24 @@ async function drawSpace({ height, light }) {
   };
   invader(SQUID, 505, at(95, 62), 4, 0.8); invader(OCTOPUS, 1335, at(120, 48), 5); invader(CRAB, 1800, at(165, 78), 5);
   invader(CRAB, 1250, at(1150, 892), 4.5, 0.8); invader(OCTOPUS, 1735, at(1090, 880), 4, 0.7);
-  // The one that is hit
-  const hit = { x: 965, y: at(130, 85) }, ship = { x: 665, y: at(935, 690) };
-  const angle = Math.atan2(hit.y - ship.y, hit.x - ship.x), distance = Math.hypot(hit.x - ship.x, hit.y - ship.y);
+  // As in the hero: the ship comes in from the left, almost level, and its few shots fade with distance.
+  const hit = { x: 800, y: at(880, 688) }, ship = { x: 165, y: at(925, 712) };
+  const angle = Math.atan2(hit.y - ship.y, hit.x - ship.x);
   out.fillStyle = out.strokeStyle = out.shadowColor = COLOR.get(CRAB); out.shadowBlur = light ? 0 : 24; out.lineWidth = 3;
   out.globalAlpha = 0.6; out.beginPath(); out.arc(hit.x, hit.y, 34, 0, 7); out.stroke(); out.globalAlpha = 1;
   for (let i = 0; i < 18; i++) {
     const a = random() * 6.28, d = 8 + random() * 44, size = 4 + random() * 5;
     out.fillRect(hit.x + Math.cos(a) * d - size / 2, hit.y + Math.sin(a) * d - size / 2, size, size);
   }
-  out.strokeStyle = light ? '#1f86e0' : '#5bb6ff'; out.shadowColor = '#5bb6ff'; out.lineWidth = 5; out.lineCap = 'round';
-  for (let d = 70; d < distance - 70; d += 74) {
+  out.strokeStyle = light ? '#1f86e0' : '#5bb6ff'; out.shadowColor = '#5bb6ff'; out.lineCap = 'round';
+  out.lineWidth = 4;
+  for (let shot = 0; shot < 5; shot++) {
+    const d = 75 + shot * 62;
+    out.globalAlpha = 0.9 - shot * 0.17;
     out.beginPath(); out.moveTo(ship.x + Math.cos(angle) * d, ship.y + Math.sin(angle) * d);
-    out.lineTo(ship.x + Math.cos(angle) * (d + 20), ship.y + Math.sin(angle) * (d + 20)); out.stroke();
+    out.lineTo(ship.x + Math.cos(angle) * (d + 18), ship.y + Math.sin(angle) * (d + 18)); out.stroke();
   }
+  out.globalAlpha = 1;
   out.shadowBlur = 0; out.translate(ship.x, ship.y); out.rotate(angle); out.scale(2.9, 2.9);
   const shape = (color, points) => { out.fillStyle = color; out.beginPath(); points.forEach(([x, y]) => out.lineTo(x, y)); out.closePath(); out.fill(); };
   shape('rgba(120,200,255,.55)', [[-10, -3.1], [-19, 0], [-10, 3.1]]);

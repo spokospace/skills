@@ -47,17 +47,17 @@ const THEMES = {
 
 const SETS = {
   hub: {
-    color: 'blue', name: 'Spoko', text: 'Skills for coding agents<br>in three sets: <b>SEO, Laravel</b><br>and <b>project work</b>.',
+    color: 'blue', title: 'Skills', text: 'Skills for coding agents<br>in three sets: <b>SEO, Laravel</b><br>and <b>project work</b>.',
     chips: [], scene: hubScene, space: true,
     foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
   },
   seo: {
-    color: 'violet', name: 'Spoko SEO', text: 'Audit a live site, check a deploy,<br>review content and <b>filter Search<br>Console</b> with your coding agent.',
+    color: 'violet', title: 'SEO Skills', text: 'Audit a live site, check a deploy,<br>review content and <b>filter Search<br>Console</b> with your coding agent.',
     chips: ['/site-seo-audit', '/page-quality-review', '/seo-deploy-check', '/gsc-regex'], scene: seoScene,
     foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
   },
   laravel: {
-    color: 'coral', name: 'Spoko Laravel', text: 'Filament v5 code that runs, and<br><b>seven specialist reviews</b><br>before you open a pull request.',
+    color: 'coral', title: 'Laravel Skills', text: 'Filament v5 code that runs, and<br><b>seven specialist reviews</b><br>before you open a pull request.',
     chips: ['/laravel-review', null, '/filament-v5'], scene: laravelScene,
     ascii: { logo: 'laravel', words: 'laravel-review·filament-v5·' },
     foot: [['laravel', 'Built for', 'Laravel'], ['filament', 'Built for', 'Filament v5', 'wide']],
@@ -264,7 +264,7 @@ function html(set, theme, height) {
   canvas{position:absolute;inset:0;width:100%;height:100%}
   .on-ascii .stage{left:1130px;top:${wide ? 268 : 500}px;width:820px;transform:${wide ? 'scale(.68)' : 'scale(.74)'} perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
   </style><body${set.ascii ? ' class="on-ascii"' : ''}>${set.ascii || set.space ? '<canvas></canvas>' : ''}
-  <div class="left"><div class="eyebrow">Agent skills</div><h1>${set.name}<span>Skills</span></h1><div class="text">${set.text}</div></div>
+  <div class="left"><div class="eyebrow">Agent skills</div><h1>Spoko<span>${set.title}</span></h1><div class="text">${set.text}</div></div>
   <div class="stage"><div class="panel">${set.scene(theme)}${set.space ? '' : frame(820, 690, 54, 44)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
   <div class="foot">${set.foot.map(([icon, label, name, cls = '']) => `<div><i class="${cls}">${logo(icon)}</i><span><small>${label}</small><strong>${name}</strong></span></div>`).join('')}
     <div class="made"><span><small>Made by</small>${logo('spoko-space')}</span></div></div>`;

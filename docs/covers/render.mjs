@@ -64,13 +64,15 @@ const SETS = {
   },
 };
 
-/* The frame of the cards on spoko.space: a thin outline, and the accent on the two cut corners,
-   thinner where it runs on along the edges. */
+/* The frame of the cards on spoko.space: a thin outline, and the accent around the two cut
+   corners, thinner where it runs on along the edges. */
 function frame(width, height, cut, stub) {
-  const w = width - 2, h = height - 2;
-  return `<svg class="frame" viewBox="0 0 ${width} ${height}"><path class="outline" d="M2 2H${w - cut}L${w} ${cut + 2}V${h}H${cut + 2}L2 ${h - cut}Z"/>
-    <path class="accent stub" d="M${w - cut - stub} 2H${w - cut}M${w} ${cut + 2}V${cut + 2 + stub}M2 ${h - cut - stub}V${h - cut}M${cut + 2} ${h}H${cut + 2 + stub}"/>
-    <path class="accent" d="M${w - cut} 2L${w} ${cut + 2}M2 ${h - cut}L${cut + 2} ${h}"/></svg>`;
+  const w = width - 1, h = height - 1;
+  // The accent runs parallel to the edge, `out` pixels outside the card; `c` is where its bend comes.
+  const out = 7, c = cut - out * (Math.SQRT2 - 1), W = width + out, H = height + out, O = -out;
+  return `<svg class="frame" viewBox="0 0 ${width} ${height}"><path class="outline" d="M1 1H${w - cut}L${w} ${cut + 1}V${h}H${cut + 1}L1 ${h - cut}Z"/>
+    <path class="accent stub" d="M${width - c - stub} ${O}H${width - c}M${W} ${c}V${c + stub}M${O} ${height - c - stub}V${height - c}M${c} ${H}H${c + stub}"/>
+    <path class="accent" d="M${width - c} ${O}L${W} ${c}M${O} ${height - c}L${c} ${H}"/></svg>`;
 }
 
 /* Three sets as three cards of one deck, each in its own color. */
@@ -232,8 +234,8 @@ function html(set, theme, height) {
   .panel>.deck{padding:0;height:720px;background:none;clip-path:none;display:flex;flex-direction:column;gap:30px}
   .frame{position:absolute!important;inset:0;width:100%!important;height:100%!important;fill:none;overflow:visible}
   .frame .outline{stroke:${t.line};stroke-width:2;fill:none}.frame .accent{stroke:var(--c,${c.a});stroke-width:5;stroke-linecap:round;fill:none}.frame .stub{stroke-width:2.5;stroke-linecap:butt}
-  .set{flex:none;height:220px;display:flex;align-items:center;gap:38px;padding:0 44px;position:relative;background:${theme === 'dark' ? '#0a0e1e' : '#fff'};
-    clip-path:polygon(0 0,calc(100% - 36px) 0,100% 36px,100% 100%,36px 100%,0 calc(100% - 36px))}
+  .set{flex:none;height:220px;display:flex;align-items:center;gap:38px;padding:0 44px;position:relative}
+  .set:before{content:'';position:absolute;inset:0;z-index:-1;background:${theme === 'dark' ? '#0a0e1e' : '#fff'};clip-path:polygon(0 0,calc(100% - 36px) 0,100% 36px,100% 100%,36px 100%,0 calc(100% - 36px))}
   .set:nth-child(1){margin:0 90px 0 0}.set:nth-child(2){margin:0 45px}.set:nth-child(3){margin:0 0 0 90px}
   .set i{flex:none;width:112px;height:112px;display:grid;place-items:center;color:${theme === 'dark' ? '#04101a' : '#fff'};background:linear-gradient(135deg,var(--f),var(--t));clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,20px 100%,0 calc(100% - 20px))}
   .set i svg{width:66px;height:66px}.set h3{font-size:42px;letter-spacing:-.03em;margin-bottom:8px;white-space:nowrap}.set p{font-size:28px;line-height:1.36;color:${t.muted};white-space:nowrap}

@@ -126,6 +126,7 @@ function mask(text, terms) {
     /<Sources\b[\s\S]*?\/>/g, // titles of other people's pages
     /<!--[\s\S]*?-->|\{\/\*[\s\S]*?\*\/\}/g,
     /`[^`\n]+`/g,
+    /~~(?=\S)[^\n]*?\S~~/g, // crossed out: kept as it was
     /^(?:import|export) .*$/gm,
     /^\s*>.*$/gm, // quotations
     /„[^”"\n]*[”"]|“[^”\n]*”|«[^»\n]*»/g,

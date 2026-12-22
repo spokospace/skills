@@ -1,5 +1,5 @@
 // A stand-in for `gh api` used by the tests: keeps one repository, o/r, in the JSON file named by FAKE_GH_STATE.
-// `lose` saves a posted comment but fails the call. `takeover` is a comment that appears just before a comment is changed.
+// `late` is a comment that appears just before the label is set. `lose` saves a posted comment but fails the call. `takeover` is a comment that appears just before a comment is changed.
 // `rival` is a comment of another run that appears together with the next posted one: id 1 is older, id 1e6 newer.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -48,6 +48,8 @@ if (sub === 'comments' && method === 'POST') {
 }
 if (sub === 'comments') end(0, page(state.comments));
 if (sub === 'labels') {
+  if (state.late) state.comments.push(state.late);
+  delete state.late;
   if (!state.dropLabels) item.labels = [...new Set([...item.labels, ...data.labels])];
   end(0, view().labels);
 }

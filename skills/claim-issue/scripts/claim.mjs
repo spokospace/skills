@@ -216,6 +216,9 @@ function beat(repo, number, run) {
   api('PATCH', `repos/${repo}/issues/comments/${mine.id}`, { body });
   own(repo, number, run); // somebody may have taken it over in between
   setLabel(repo, number);
+  // Or it was released in between: then the label just set belongs to nobody.
+  if (!claims(repo, number).length) dropLabel(repo, number);
+  own(repo, number, run);
   console.log(`Still yours: ${repo}#${number}`);
 }
 

@@ -96,6 +96,14 @@ test('a sign of life that crosses the release does not bring the claim back', (t
   assert.equal(gh.call('check', '7').status, 0);
 });
 
+test('a sign of life that sets the label after the release takes it off again', (t) => {
+  const ended = claimed('x', { id: 9, body: '🤖 Released this claim: done\n\nClaim-Ended: old' });
+  const gh = setup(t, { comments: [claimed('old')], late: ended });
+  assert.equal(gh.call('beat', '7', '--run', 'old').status, 3);
+  assert.deepEqual(gh.state().item.labels, []);
+  assert.equal(gh.call('check', '7').status, 0);
+});
+
 test('a release that crosses a takeover leaves the label of the new run', (t) => {
   const fresh = claimed('new', { id: 9 });
   fresh.body += '\nClaim-Replaces: old';

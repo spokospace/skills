@@ -125,8 +125,8 @@ function mask(text, terms) {
     /<(script|style|pre|code)\b[\s\S]*?<\/\1>/gi,
     /<Sources\b[\s\S]*?\/>/g, // titles of other people's pages
     /<!--[\s\S]*?-->|\{\/\*[\s\S]*?\*\/\}/g,
-    /`[^`\n]+`/g,
-    /(?<!\\)~~(?=\S)(?:(?!~~)[^\n])*?\S~~/g, // crossed out: kept as it was
+    // Inline code and crossed-out text, which is kept as it was. Together: each can hold the marks of the other.
+    /`[^`\n]+`|(?<!\\)~~(?=\S)(?:`[^`\n]+`|(?!~~)[^\n`]|`(?![^`\n]+`))+?(?<=\S)~~/g,
     /^(?:import|export) .*$/gm,
     /^\s*>.*$/gm, // quotations
     /„[^”"\n]*[”"]|“[^”\n]*”|«[^»\n]*»/g,

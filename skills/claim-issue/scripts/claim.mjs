@@ -262,8 +262,9 @@ function ask(repo, number, run, kind, text) {
 function answer(repo, number, text) {
   if (!hasLabel(api('GET', `repos/${repo}/issues/${number}`), HUMAN)) throw new Taken(`it has no "${HUMAN}" label: nothing waits for an answer`);
   const body = `🙋 **Answered by a person:** ${text.trim()}`;
-  // The same answer as the last word means a call that failed before it could remove the label.
-  const last = list(`repos/${repo}/issues/${number}/comments`).filter((one) => one.body?.startsWith('🙋')).at(-1);
+  // The same answer as the last comment means a call that failed before it could remove the label. Anything written
+  // after it, also a new question typed by hand, makes this a new answer.
+  const last = list(`repos/${repo}/issues/${number}/comments`).at(-1);
   if (last?.body !== body) api('POST', `repos/${repo}/issues/${number}/comments`, { body });
   dropLabel(repo, number, HUMAN);
   console.log(`Answered: ${repo}#${number}`);

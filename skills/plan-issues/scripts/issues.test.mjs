@@ -118,6 +118,16 @@ test('an issue that waits for a person has the label and the question', (t) => {
   s.write(answered);
   assert.equal(s.apply().status, 0);
   assert.ok(!s.find(1).labels.includes('needs-human'), 'the answer survives a repeated run');
+  rmSync(join(s.folder, 'created.json'));
+  assert.equal(s.apply().status, 0);
+  assert.ok(!s.find(1).labels.includes('needs-human'), 'and a run that stopped before it wrote anything down');
+
+  const dropped = setup(t, { issues: [asked], bodies: { a: none.replace('None.', '301 or 410?') } });
+  dropped.write({ ...dropped.state(), noLabels: true, fail: ['^POST .*/labels'] });
+  assert.equal(dropped.apply().status, 1);
+  dropped.write({ ...dropped.state(), noLabels: false, fail: [] });
+  assert.equal(dropped.apply().status, 0);
+  assert.ok(dropped.find(1).labels.includes('needs-human'), 'a label GitHub dropped is set by the next run');
 });
 
 test('a blocker less urgent than what it blocks is pointed out', (t) => {

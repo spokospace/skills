@@ -162,32 +162,32 @@ async function drawSpace({ height, light }) {
     out.fillRect(x, y, size, size);
   }
   const invader = (sprite, x, y, k, alpha = 0.95) => {
-    out.fillStyle = out.shadowColor = COLOR.get(sprite); out.globalAlpha = alpha; out.shadowBlur = light ? 0 : 36;
+    out.fillStyle = out.shadowColor = COLOR.get(sprite); out.globalAlpha = alpha; out.shadowBlur = light ? 0 : 22;
     sprite.forEach((row, j) => [...row].forEach((cell, i) => { if (cell === '1') out.fillRect(x + (i - row.length / 2) * k, y + (j - 4) * k, k, k); }));
     out.globalAlpha = 1; out.shadowBlur = 0;
   };
-  invader(OCTOPUS, 1130, at(120, 48), at(9, 7)); invader(CRAB, 1385, at(105, 44), at(9, 7)); invader(OCTOPUS, 1640, at(130, 52), at(9, 7));
-  invader(SQUID, 720, at(130, 88), 9); invader(CRAB, 1790, at(1130, 895), at(9, 7), 0.8); invader(SQUID, 1240, at(1110, 890), at(7, 6), 0.6);
+  invader(SQUID, 505, at(95, 62), 4, 0.8); invader(OCTOPUS, 1335, at(120, 48), 5); invader(CRAB, 1800, at(165, 78), 5);
+  invader(CRAB, 1250, at(1150, 892), 4.5, 0.8); invader(OCTOPUS, 1735, at(1090, 880), 4, 0.7);
   // The one that is hit
-  const hit = { x: 925, y: at(255, 200) }, ship = { x: 800, y: at(860, 655) };
+  const hit = { x: 965, y: at(130, 85) }, ship = { x: 665, y: at(935, 690) };
   const angle = Math.atan2(hit.y - ship.y, hit.x - ship.x), distance = Math.hypot(hit.x - ship.x, hit.y - ship.y);
-  out.fillStyle = out.strokeStyle = out.shadowColor = COLOR.get(CRAB); out.shadowBlur = light ? 0 : 24; out.lineWidth = 5;
-  out.globalAlpha = 0.6; out.beginPath(); out.arc(hit.x, hit.y, 62, 0, 7); out.stroke(); out.globalAlpha = 1;
-  for (let i = 0; i < 26; i++) {
-    const a = random() * 6.28, d = 12 + random() * 78, size = 7 + random() * 9;
+  out.fillStyle = out.strokeStyle = out.shadowColor = COLOR.get(CRAB); out.shadowBlur = light ? 0 : 24; out.lineWidth = 3;
+  out.globalAlpha = 0.6; out.beginPath(); out.arc(hit.x, hit.y, 34, 0, 7); out.stroke(); out.globalAlpha = 1;
+  for (let i = 0; i < 18; i++) {
+    const a = random() * 6.28, d = 8 + random() * 44, size = 4 + random() * 5;
     out.fillRect(hit.x + Math.cos(a) * d - size / 2, hit.y + Math.sin(a) * d - size / 2, size, size);
   }
-  out.strokeStyle = light ? '#1f86e0' : '#5bb6ff'; out.shadowColor = '#5bb6ff'; out.lineWidth = 9; out.lineCap = 'round';
-  for (let d = 105; d < distance - 95; d += 88) {
+  out.strokeStyle = light ? '#1f86e0' : '#5bb6ff'; out.shadowColor = '#5bb6ff'; out.lineWidth = 5; out.lineCap = 'round';
+  for (let d = 70; d < distance - 70; d += 74) {
     out.beginPath(); out.moveTo(ship.x + Math.cos(angle) * d, ship.y + Math.sin(angle) * d);
-    out.lineTo(ship.x + Math.cos(angle) * (d + 34), ship.y + Math.sin(angle) * (d + 34)); out.stroke();
+    out.lineTo(ship.x + Math.cos(angle) * (d + 20), ship.y + Math.sin(angle) * (d + 20)); out.stroke();
   }
-  out.shadowBlur = 0; out.translate(ship.x, ship.y); out.rotate(angle); out.scale(5, 5);
+  out.shadowBlur = 0; out.translate(ship.x, ship.y); out.rotate(angle); out.scale(2.9, 2.9);
   const shape = (color, points) => { out.fillStyle = color; out.beginPath(); points.forEach(([x, y]) => out.lineTo(x, y)); out.closePath(); out.fill(); };
   shape('rgba(120,200,255,.55)', [[-10, -3.1], [-19, 0], [-10, 3.1]]);
   shape('#1f86e0', [[1, -3], [-7, -12], [-11, -11], [-6, -3]]);
   shape('#1f86e0', [[1, 3], [-7, 12], [-11, 11], [-6, 3]]);
-  out.shadowColor = 'rgba(57,160,244,.7)'; out.shadowBlur = 40;
+  out.shadowColor = 'rgba(57,160,244,.7)'; out.shadowBlur = 26;
   shape('#39a0f4', [[15, 0], [2, -4.5], [-9, -4], [-12, -2.5], [-12, 2.5], [-9, 4], [2, 4.5]]);
   out.shadowBlur = 0; out.fillStyle = '#dff0ff'; out.beginPath(); out.ellipse(2.5, 0, 3, 2, 0, 0, 7); out.fill();
 }

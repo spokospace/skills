@@ -88,6 +88,14 @@ test('a question that arrives during a claim or during the work stops the run', 
   assert.equal(working.call('release', '7', '--run', 'old', '--outcome', 'x').status, 0);
 });
 
+test('without the question there is no label', (t) => {
+  const gh = setup(t, { comments: [claimed('old')], fail: 'POST .*comments' });
+  const { status, text } = gh.call('ask', '7', '--run', 'old', '--kind', 'access', '--text', 'x');
+  assert.equal(status, 1);
+  assert.match(text, /repeat the same call/);
+  assert.deepEqual(gh.state().item.labels, []);
+});
+
 test('repeating a question or an answer that failed halfway does not post it twice', (t) => {
   const count = (gh, start) => gh.state().comments.filter(({ body }) => body.startsWith(start)).length;
   const gh = setup(t, { item: { labels: ['in-progress'] }, comments: [claimed('old')], fail: 'DELETE .*labels' });

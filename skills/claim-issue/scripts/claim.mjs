@@ -250,11 +250,11 @@ function release(repo, number, run, outcome) {
 /** Hands the work to a person. The claim ends last: a run that dies in between still holds it and can repeat the call. */
 function ask(repo, number, run, kind, text) {
   own(repo, number, run);
-  setLabel(repo, number, HUMAN);
   const mark = `<!-- claim-issue:ask ${run} -->`;
   if (!list(`repos/${repo}/issues/${number}/comments`).some(({ body }) => body?.endsWith(mark))) {
     api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🙋 **Needs a human: ${kind}.** ${text.trim()}\n\n${mark}` });
   }
+  setLabel(repo, number, HUMAN); // after the question: the label alone would stop everybody without saying why
   release(repo, number, run, `waits for a person (${kind})`);
 }
 
@@ -323,7 +323,7 @@ try {
   else usage('Wrong call');
 } catch (error) {
   if (error instanceof Taken) console.log(`Do not work on ${repo}#${number}:\n${error.message.replace(/^/gm, '  - ')}`);
-  else if (error instanceof GitHubError) console.error(`Error: ${error.message}\nThis is not a claim: do not start.`);
+  else if (error instanceof GitHubError) console.error(`Error: ${error.message}\n${['ask', 'answer', 'release'].includes(command) ? 'Not finished: repeat the same call.' : 'This is not a claim: do not start.'}`);
   else throw error;
   process.exit(error instanceof Taken ? 3 : 1);
 }

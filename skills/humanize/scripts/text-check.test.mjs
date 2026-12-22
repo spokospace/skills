@@ -58,6 +58,7 @@ test('code, quotations, addresses and protected terms are not the author\'s pros
     'import x from "./narazie"', '<Sources items={[{ title: "A — B" }]} />', 'Serwer dedykowany działa.'].join('\n');
   const result = check(text, 'pl/a.mdx');
   assert.match(result.text, /0 errors, 0 warnings/);
+  assert.match(check('~~x ~~ narazie ~~stare~~', 'pl/a.mdx').text, /1 errors/);
   assert.match(check('\\~~narazie~~', 'pl/a.mdx').text, /1 errors/);
   assert.match(check('~~stare~~ narazie ~~stare~~', 'pl/a.mdx').text, /1 errors/);
   assert.match(check('```\nx\n```\nnarazie', 'pl/a.mdx').text, /pl\/a\.mdx:4 error/);

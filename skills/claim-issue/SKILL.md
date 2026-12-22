@@ -58,7 +58,7 @@ A decision that is not yours, missing access, a payment, an approval, a fact nob
 node claim.mjs ask <number> --repo <owner/name> --run <run id> --kind decision --text "<question>"
 ```
 
-It sets the `needs-human` label, posts the question and releases the claim. `--kind` is `decision`, `access`,
+It posts the question, sets the `needs-human` label and releases the claim. If it fails, repeat the same call. `--kind` is `decision`, `access`,
 `payment`, `approval` or `information`. Write the text for someone who opens only this comment: one question, the
 options, what you recommend and why, what is done already and on which branch. Never ask for a password or token in a
 comment: say which one is missing and where to put it. Then take other work. If the person is in the

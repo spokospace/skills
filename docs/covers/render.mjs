@@ -3,6 +3,7 @@
  * Run by hand; the pictures are committed.
  *
  *   npm i --no-save playwright sharp      # outside the repository, then NODE_PATH=<there>/node_modules
+ *   npx playwright install chromium       # in the same place, once
  *   node docs/covers/render.mjs [set]     # hub, seo or laravel; all three without an argument
  *
  * Per set: <set>-light.webp and <set>-dark.webp (3:2, for README and portfolio) and

@@ -86,8 +86,8 @@ is a plan key, `#12`, or `owner/name#12` in another repository.
 - Look also for open issues outside the plan that block it, and the other way round.
 
 **Existing issues.** An entry with `number` instead of `title` and `file` gets labels, blockers, a parent and the
-order section at the top; its title and the rest of its text stay as they are. A different priority or risk label
-is replaced.
+order section at the top; its title and the rest of its text stay as they are. A different type, priority
+or risk label is replaced.
 
 ## 4. Check
 
@@ -120,7 +120,8 @@ node <this skill's directory>/scripts/issues.mjs apply <plan folder> --approve <
 
 It creates missing labels, then the issues in working order, so lower numbers come first. Each blocker is shown
 in three places: GitHub's own "blocked by" link, the `blocked` label, and a section at the top of the text with the
-reason. If the run stops halfway, the same call continues without creating anything twice (`created.json`).
+reason. If the run stops halfway, the same call continues without creating anything twice (`created.json`). A plan that
+already created issues can no longer be changed: what is new goes in another folder.
 
 `Error:` lines at the end name what GitHub refused; repeat the call or report them. Finish with the links it
 prints, in order, saying what can start now, what can run in parallel (same step) and what waits for what.
@@ -136,7 +137,8 @@ node <this skill's directory>/scripts/issues.mjs sync --repo <owner/name>    # r
 
 `audit` lists open issues without a type, priority or risk label, blocked issues whose blockers are closed,
 blockers named only in words, and epics whose parts are all closed. `sync` corrects the `blocked` label and the order section from GitHub's links, also after
-somebody links or unlinks a blocker by hand, and never removes a `blocked` label that has no link behind it. Run `sync`
+somebody links or unlinks a blocker by hand, and never removes a `blocked` label set by hand without a link. A blocker GitHub refused to link is
+marked "not linked on GitHub" in the text and keeps counting. Run `sync`
 when asked to or after closing an issue that blocked others. What `audit` finds missing beyond that needs a judgment,
 so it goes through a plan and approval, as in step 3.
 

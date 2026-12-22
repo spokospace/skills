@@ -28,10 +28,10 @@ function setup(t, { issues = [], newLabels, bodies = {}, repo = {}, other = [], 
   const statePath = join(folder, 'state.json');
   const write = (state) => writeFileSync(statePath, JSON.stringify(state));
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
-  write({ fail, log: [], repos: { 'o/r': { labels: STANDARD, issues: [], ...repo }, 'o/other': { labels: [], issues: other } } });
+  write({ fail, log: [], repos: { 'o/r': { labels: STANDARD, issues: [], ...repo }, 'o/other': { labels: [], issues: other.map((one) => ({ ...one, id: one.id + 1 })) } } });
   const plan = (list) => writeFileSync(join(folder, 'plan.json'), JSON.stringify({ repo: 'o/r', newLabels, issues: list }));
   plan(issues);
-  for (const { key, file } of issues) if (file) writeFileSync(join(folder, file), bodies[key] ?? BODY);
+  for (const { key, file } of issues) if (file) writeFileSync(join(folder, file), Object.hasOwn(bodies, key) ? bodies[key] : BODY);
   const run = (...args) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(here, 'issues.mjs'), ...args], {
       encoding: 'utf8', env: { ...process.env, PLAN_ISSUES_GH: join(here, 'fake-gh.mjs'), FAKE_GH_STATE: statePath },
@@ -47,6 +47,15 @@ function setup(t, { issues = [], newLabels, bodies = {}, repo = {}, other = [], 
   const find = (number, name = 'o/r') => state().repos[name].issues.find((one) => one.number === number);
   return { folder, run, check, apply, state, write, plan, find };
 }
+
+const planId = (s) => {
+  // The id does not depend on GitHub, so an empty repository gives it.
+  const state = s.state();
+  s.write({ ...state, repos: { ...state.repos, 'o/r': { labels: STANDARD, issues: [] } } });
+  const id = s.check().out.match(/--approve (\w+)/)[1];
+  s.write(state);
+  return id;
+};
 
 const rejects = (t, options, pattern) => {
   const { status, out } = setup(t, options).check();
@@ -120,7 +129,7 @@ test('apply creates blockers first, links them, labels them and writes the order
   assert.ok(s.find(2).labels.includes('epic'));
   assert.match(s.find(2).body, /nothing\.\n>\n> \*\*Epic:\*\* the work is in the sub-issues/);
   const [second, third] = [s.find(3), s.find(4)];
-  assert.deepEqual(third.blockedBy, [3000, 7000]);
+  assert.deepEqual(third.blockedBy, [3000, 7001]);
   assert.deepEqual(third.labels, ['feature', 'priority-medium', 'risk-low', 'blocked']);
   assert.match(third.body, /^<!-- plan-issues:order -->\n> \[!IMPORTANT\]\n.*\n>\n> - #3: uses its table\n> - o\/other#7: fixed there\n>\n> \*\*Part of:\*\* #2\n/);
   assert.match(second.body, /\*\*Blocked by:\*\* nothing[\s\S]*\*\*Blocks:\*\* #4\n/);
@@ -144,10 +153,14 @@ test('apply refuses a plan that changed after the approval', (t) => {
   assert.deepEqual(s.state().log, []);
 });
 
-test('an interrupted run continues without creating an issue twice', (t) => {
+test('a run that stopped before noting its issue finds it again, another issue with that title is refused', (t) => {
   const s = setup(t, { issues: [issue('a'), issue('b', { blockedBy: [{ on: 'a', why: 'x' }] })] });
   s.write({ ...s.state(), repos: { ...s.state().repos, 'o/r': { labels: STANDARD, issues: [{ ...live(1, { title: 'Title of a', body: BODY }) }] } } });
-  writeFileSync(join(s.folder, 'created.json'), JSON.stringify({ a: { number: 1, id: 1000 } }));
+  assert.match(s.check().out, /#1 is open under the same title/);
+  const id = planId(s);
+  const state = s.state();
+  state.repos['o/r'].issues[0].body += `<!-- plan-issues:${id}/a -->`;
+  s.write(state);
   const { status, out } = s.apply();
   assert.equal(status, 0, out);
   assert.equal(s.state().repos['o/r'].issues.length, 2);
@@ -159,7 +172,7 @@ test('when linking fails the text and the label still name the blocker, and the 
   const { status, out } = s.apply();
   assert.equal(status, 1);
   assert.match(out, /Error: #2 blocked by/);
-  assert.match(s.find(2).body, /> - #1: x/);
+  assert.match(s.find(2).body, /> - #1: x \(not linked on GitHub\)\n/);
   assert.ok(s.find(2).labels.includes('blocked'));
   assert.match(s.run('sync', '--repo', 'o/r').out, /GitHub has no link/);
   assert.match(s.find(2).body, /> - #1: x/);
@@ -168,13 +181,79 @@ test('when linking fails the text and the label still name the blocker, and the 
 test('an existing issue keeps its text, and its priority is replaced instead of doubled', (t) => {
   const s = setup(t, {
     issues: [{ ...issue('old'), title: undefined, file: undefined, number: 5, blockedBy: [{ on: '#4', why: 'needs it' }] }],
-    repo: { issues: [live(4), live(5, { labels: ['priority-low', 'seo'], body: 'Line\r\nother' })] },
+    repo: { issues: [live(4), live(5, { labels: ['Priority-Low', 'bug', 'seo'], body: 'Line\r\nother' })] },
   });
-  assert.match(s.check().out, /now: priority-low, seo/);
+  assert.match(s.check().out, /now: Priority-Low, bug, seo/);
   assert.equal(s.apply().status, 0);
   assert.deepEqual(s.find(5).labels.sort(), ['blocked', 'feature', 'priority-medium', 'risk-low', 'seo']);
   assert.match(s.find(5).body, /> - #4: needs it[\s\S]*-->\n\nLine\nother$/);
   assert.equal(s.find(4).body, 'Reported text');
+});
+
+test('a blocker that could not be linked survives sync after the linked one closes', (t) => {
+  const s = setup(t, {
+    issues: [issue('a'), issue('b'), issue('c', { blockedBy: [{ on: 'a', why: 'x' }, { on: 'b', why: 'y' }] })],
+    fail: ['^POST .*blocked_by 2000'],
+  });
+  assert.equal(s.apply().status, 1);
+  assert.deepEqual(s.find(3).blockedBy, [1000]);
+  const close = (number) => {
+    const state = s.state();
+    state.repos['o/r'].issues[number - 1].state = 'closed';
+    s.write(state);
+    return s.run('sync', '--repo', 'o/r').out;
+  };
+  assert.match(close(1), /#2 as blocker, GitHub has no link/);
+  assert.match(s.find(3).body, /> - #2: y \(not linked on GitHub\)/);
+  assert.ok(s.find(3).labels.includes('blocked'));
+  close(2);
+  assert.ok(!s.find(3).labels.includes('blocked'));
+});
+
+test('sync clears both texts when the only link is removed on GitHub', (t) => {
+  const s = setup(t, { issues: [issue('a'), issue('b', { blockedBy: [{ on: 'a', why: 'x' }] })] });
+  s.apply();
+  const state = s.state();
+  state.repos['o/r'].issues[1].blockedBy = [];
+  s.write(state);
+  assert.match(s.run('sync', '--repo', 'o/r').out, /#2 .*\n {2}- "blocked" without a linked blocker/);
+  assert.doesNotMatch(s.find(1).body, /Blocks:/);
+  assert.match(s.find(2).body, /Blocked by:\*\* nothing/);
+});
+
+test('one failed repair does not stop sync', (t) => {
+  const s = setup(t, { issues: [issue('a'), issue('b', { blockedBy: [{ on: 'a', why: 'x' }] }), issue('c', { blockedBy: [{ on: 'a', why: 'x' }] })] });
+  s.apply();
+  const state = s.state();
+  state.repos['o/r'].issues[0].state = 'closed';
+  s.write({ ...state, fail: ['^DELETE .*issues/2/'] });
+  const { status, out } = s.run('sync', '--repo', 'o/r');
+  assert.equal(status, 1);
+  assert.match(out, /the repair failed/);
+  assert.ok(!s.find(3).labels.includes('blocked'));
+});
+
+test('labels GitHub dropped are set by the next run', (t) => {
+  const s = setup(t, { issues: [issue('a')] });
+  s.write({ ...s.state(), noLabels: true, fail: ['^POST .*/labels'] });
+  assert.match(s.apply().out, /Error: #1 labels/);
+  s.write({ ...s.state(), noLabels: false, fail: [] });
+  assert.equal(s.apply().status, 0);
+  assert.deepEqual(s.find(1).labels, ['feature', 'priority-medium', 'risk-low']);
+});
+
+test('a folder that already created issues refuses a changed plan', (t) => {
+  const s = setup(t, { issues: [issue('a')] });
+  s.apply();
+  writeFileSync(join(s.folder, 'a.md'), `${BODY}\nMore.\n`);
+  assert.match(s.check().out, /already created #1/);
+});
+
+test('a foreign blocker with the number of the issue itself, and a key every object has', (t) => {
+  const s = setup(t, { issues: [issue('constructor', { blockedBy: [{ on: 'o/other#1', why: 'x' }] })], other: [live(1)] });
+  const { status, out } = s.apply();
+  assert.equal(status, 0, out);
+  assert.match(s.find(1).body, /> - o\/other#1: x\n/);
 });
 
 test('audit reports, sync lifts the block when the blocker closes and keeps the reasons', (t) => {

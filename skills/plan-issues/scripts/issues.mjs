@@ -99,20 +99,27 @@ function refOf(issue, repo) {
 
 // ---------------------------------------------------------------- The order section
 
-/** The reasons and the parent an earlier version of the section carried; GitHub does not store either. */
+/** Marks a blocker GitHub holds no link for, so that it is not taken for one somebody unlinked there. */
+const UNLINKED = ' (not linked on GitHub)';
+
+/** What an earlier version of the section says; GitHub stores neither the reasons nor the parent as text. */
 function readBlock(body) {
   const block = unix(body).match(BLOCK)?.[0] ?? '';
   const why = {};
-  for (const [, ref, text] of block.matchAll(/^> - (\S*#\d+)(?:: (.*))?$/gm)) why[ref] = text ?? '';
-  return { exists: block !== '', why, parent: block.match(/^> \*\*Part of:\*\* (\S+)/m)?.[1] };
+  const unlinked = [];
+  for (const [, ref, text, mark] of block.matchAll(/^> - (\S*#\d+)(?:: (.*?))?( \(not linked on GitHub\))?$/gm)) {
+    why[ref] = text ?? '';
+    if (mark) unlinked.push(ref);
+  }
+  return { exists: block !== '', why, unlinked, blocks: block.includes('**Blocks:**'), parent: block.match(/^> \*\*Part of:\*\* (\S+)/m)?.[1] };
 }
 
 /** Says what has to be closed first, not what is open now, so it stays true when a blocker closes. */
-function withBlock(body, { why, blocking = [], parent, epic }) {
+function withBlock(body, { why, unlinked = [], blocking = [], parent, epic }) {
   const refs = Object.keys(why);
   const lines = refs.length
     ? ['> [!IMPORTANT]', '> **Blocked by** (start only when all of these are closed):', '>',
-      ...refs.map((ref) => `> - ${ref}${why[ref] ? `: ${why[ref]}` : ''}`)]
+      ...refs.map((ref) => `> - ${ref}${why[ref] ? `: ${why[ref]}` : ''}${unlinked.includes(ref) ? UNLINKED : ''}`)]
     : ['> [!NOTE]', `> **Blocked by:** nothing${epic ? '.' : ', can be started on its own.'}`];
   if (epic) lines.push('>', '> **Epic:** the work is in the sub-issues. Pick one that is not blocked.');
   if (blocking.length) lines.push('>', `> **Blocks:** ${blocking.join(', ')}`);
@@ -120,22 +127,44 @@ function withBlock(body, { why, blocking = [], parent, epic }) {
   return `${OPEN}\n${lines.join('\n')}\n${CLOSE}\n\n${unix(body).replace(BLOCK, '')}`;
 }
 
-/** What the section and the blocked label of an issue should be, from the links GitHub holds. */
+/** Whether a blocker without a link is still open; when it cannot be read, it counts as open. */
+function isOpen(repo, ref) {
+  const [home, number] = ref.split('#');
+  try {
+    return api('GET', `repos/${home || repo}/issues/${number}`).state === 'open';
+  } catch (error) {
+    if (!(error instanceof GitHubError)) throw error;
+    return true;
+  }
+}
+
+/** What the section and the blocked label should be: the links GitHub holds and the blockers it refused to link. */
 function desired(repo, issue, planned = {}, parent) {
   const links = (kind) => list(`repos/${repo}/issues/${issue.number}/dependencies/${kind}`);
   const blockers = links('blocked_by');
+  const linked = blockers.map((blocker) => refOf(blocker, repo));
   const old = readBlock(issue.body);
+  const unlinked = [...new Set([...old.unlinked, ...Object.keys(planned)])].filter((ref) => !linked.includes(ref));
   const why = {};
-  for (const blocker of blockers) {
-    const ref = refOf(blocker, repo);
-    why[ref] = planned[ref] ?? old.why[ref] ?? '';
-  }
+  for (const ref of [...linked, ...unlinked]) why[ref] = planned[ref] ?? old.why[ref] ?? '';
   const blocking = links('blocking').map((other) => refOf(other, repo));
   return {
-    linked: blockers.length > 0,
-    blocked: blockers.some((blocker) => blocker.state === 'open'),
-    body: (extra = {}) => withBlock(issue.body, { why: { ...extra, ...why }, blocking, parent: parent ?? old.parent, epic: has(names(issue), EPIC) }),
+    linked: linked.length > 0,
+    unlinked,
+    blocked: blockers.some((blocker) => blocker.state === 'open') || unlinked.some((ref) => isOpen(repo, ref)),
+    body: withBlock(issue.body, { why, unlinked, blocking, parent: parent ?? old.parent, epic: has(names(issue), EPIC) }),
   };
+}
+
+/** Sets the labels of a plan and removes others of the same group. Returns the ones GitHub did not set. */
+function setLabels(repo, number, current, labels) {
+  const missing = labels.filter((label) => !has(current, label));
+  const now = missing.length ? api('POST', `repos/${repo}/issues/${number}/labels`, { labels: missing }).map((label) => label.name) : current;
+  const groups = [TYPES, PRIORITIES, RISKS].flatMap(Object.keys);
+  for (const name of current) {
+    if (has(groups, name) && !has(labels, name)) api('DELETE', `repos/${repo}/issues/${number}/labels/${encodeURIComponent(name)}`);
+  }
+  return labels.filter((label) => !has(now, label));
 }
 
 function setBlocked(repo, number, on) {
@@ -199,9 +228,9 @@ function readPlan(folder) {
 
   for (const issue of issues) {
     const fail = (message) => errors.push(`${issue.key}: ${message}`);
-    if (!(issue.type in TYPES)) fail(`"type" must be one of ${Object.keys(TYPES).join(', ')}`);
-    if (!(issue.priority in PRIORITIES)) fail(`"priority" must be one of ${Object.keys(PRIORITIES).join(', ')}`);
-    if (!(issue.risk in RISKS)) fail(`"risk" must be one of ${Object.keys(RISKS).join(', ')}`);
+    if (!Object.hasOwn(TYPES, issue.type ?? '')) fail(`"type" must be one of ${Object.keys(TYPES).join(', ')}`);
+    if (!Object.hasOwn(PRIORITIES, issue.priority ?? '')) fail(`"priority" must be one of ${Object.keys(PRIORITIES).join(', ')}`);
+    if (!Object.hasOwn(RISKS, issue.risk ?? '')) fail(`"risk" must be one of ${Object.keys(RISKS).join(', ')}`);
     for (const name of ['priorityWhy', 'riskWhy']) if (!issue[name]?.trim()) fail(`"${name}" is empty`);
     for (const label of issue.labels ?? []) {
       if (has(Object.keys(STANDARD), label)) fail(`"${label}" in "labels": use type, priority, risk, epic or blockedBy`);
@@ -295,12 +324,23 @@ function sizeNotes(issues) {
 }
 
 const createdFile = (folder) => join(folder, 'created.json');
-/** Issues an interrupted run already created: { key: { number, id } }. */
-const readCreated = (folder) => (existsSync(createdFile(folder)) ? JSON.parse(readFileSync(createdFile(folder), 'utf8')) : {});
+/** Issues an interrupted run of this plan already created: { key: { number, id } }. */
+function readCreated(folder, { id, errors }) {
+  const created = Object.create(null);
+  if (!existsSync(createdFile(folder))) return created;
+  const saved = JSON.parse(readFileSync(createdFile(folder), 'utf8'));
+  if (saved.plan !== id) {
+    const numbers = Object.values(saved.issues).map(({ number }) => `#${number}`).join(', ');
+    errors.push(`plan ${saved.plan} in this folder already created ${numbers}: undo the later changes to finish it, or put what is new in another folder`);
+  }
+  return Object.assign(created, saved.issues);
+}
+/** Hidden in the text of a new issue: finds it again when the run stopped before created.json was written. */
+const markerOf = (id, key) => `<!-- plan-issues:${id}/${key} -->`;
 
 /** Everything that depends on the current state of GitHub. Writes nothing. */
 function lookAtGitHub(read, created) {
-  const { plan, issues, errors } = read;
+  const { plan, issues, errors, id } = read;
   const notes = sizeNotes(issues);
   const live = list(`repos/${plan.repo}/labels`).map((label) => label.name);
   const newLabels = Object.entries(STANDARD)
@@ -328,7 +368,7 @@ function lookAtGitHub(read, created) {
     }
     return outside.get(name);
   };
-  const titles = new Map(openIssues(plan.repo).map((issue) => [issue.title.trim().toLowerCase(), issue.number]));
+  const titles = new Map(openIssues(plan.repo).map((issue) => [issue.title.trim().toLowerCase(), issue]));
 
   for (const issue of issues) {
     for (const label of issue.labels ?? []) {
@@ -340,7 +380,8 @@ function lookAtGitHub(read, created) {
       else if (issue.live?.state === 'closed') errors.push(`${issue.key}: #${issue.number} is closed`);
     } else if (!created[issue.key]) {
       const twin = titles.get(issue.title?.trim().toLowerCase());
-      if (twin) errors.push(`${issue.key}: #${twin} is open under the same title`);
+      if (twin?.body?.includes(markerOf(id, issue.key))) created[issue.key] = { number: twin.number, id: twin.id };
+      else if (twin) errors.push(`${issue.key}: #${twin.number} is open under the same title`);
     }
     for (const ref of [...issue.blockers, ...(issue.parentRef ? [issue.parentRef] : [])]) {
       if (ref.key) continue;
@@ -385,9 +426,13 @@ function printPlan({ plan, issues, order, id }, { newLabels, notes }, created) {
   for (const note of notes) console.log(`Note: ${note}`);
 }
 
-function check(folder) {
+/** With `approved` it refuses any other plan; what it returns is the version that was compared. */
+function check(folder, approved) {
   const read = readPlan(folder);
-  const created = readCreated(folder);
+  if (!read.errors.length && approved && read.id !== approved) {
+    read.errors.push(`the approved plan is ${approved}, the folder holds ${read.id}. Show the current plan and ask again.`);
+  }
+  const created = read.errors.length ? {} : readCreated(folder, read);
   const state = read.errors.length ? null : lookAtGitHub(read, created);
   if (read.errors.length) {
     for (const error of read.errors) console.error(`Error: ${error}`);
@@ -400,12 +445,7 @@ function check(folder) {
 // ---------------------------------------------------------------- Writing
 
 function apply(folder, approved) {
-  const before = readPlan(folder);
-  if (!before.errors.length && before.id !== approved) {
-    console.error(`Error: the approved plan is ${approved}, the folder holds ${before.id}. Show the current plan and ask again.`);
-    process.exit(1);
-  }
-  const { plan, order, byKey, newLabels, created } = check(folder);
+  const { plan, order, byKey, newLabels, created, id: planId } = check(folder, approved);
   const { repo } = plan;
   const problems = [];
   /** A failed link must not stop the rest: the text and the label still name the blocker. */
@@ -425,7 +465,7 @@ function apply(folder, approved) {
     if (!ref.key) return { id: ref.live.id, number: ref.number, repo: ref.repo, open: ref.live.state === 'open' };
     const issue = byKey.get(ref.key);
     const { id, number } = issue.live ?? created[ref.key];
-    return { id, number, repo, open: true };
+    return { id, number, repo, open: issue.now.state === 'open' };
   };
   const text = ({ repo: home, number }) => (same(home, repo) ? `#${number}` : `${home}#${number}`);
 
@@ -436,23 +476,24 @@ function apply(folder, approved) {
     const labels = labelsOf(issue);
     if (blockers.some((blocker) => blocker.open)) labels.push(BLOCKED);
 
-    if (issue.live) {
-      const other = names(issue.live).filter((name) => (name in PRIORITIES || name in RISKS) && !labels.includes(name));
-      api('POST', `repos/${repo}/issues/${issue.number}/labels`, { labels });
-      for (const name of other) api('DELETE', `repos/${repo}/issues/${issue.number}/labels/${name}`);
-    } else if (!created[issue.key]) {
-      const made = api('POST', `repos/${repo}/issues`, {
+    if (issue.live) issue.now = issue.live;
+    else if (created[issue.key]) issue.now = api('GET', `repos/${repo}/issues/${created[issue.key].number}`);
+    else {
+      issue.now = api('POST', `repos/${repo}/issues`, {
         title: issue.title.trim(),
-        body: withBlock(issue.body, { why: issue.why, parent: issue.parentText, epic: issue.epic }),
+        // Every blocker counts as not linked until GitHub has the link, in case the run stops in between.
+        body: `${withBlock(issue.body, { why: issue.why, unlinked: Object.keys(issue.why), parent: issue.parentText, epic: issue.epic }).trimEnd()}\n\n${markerOf(planId, issue.key)}\n`,
         labels,
       });
       // Written at once, so that a run that stops here continues instead of creating the issue twice.
-      created[issue.key] = { number: made.number, id: made.id };
-      writeFileSync(createdFile(folder), `${JSON.stringify(created, null, 2)}\n`);
-      const missing = labels.filter((label) => !has(names(made), label));
-      if (missing.length) problems.push(`#${made.number}: GitHub did not set ${missing.join(', ')} (labels need triage access)`);
+      created[issue.key] = { number: issue.now.number, id: issue.now.id };
+      writeFileSync(createdFile(folder), `${JSON.stringify({ plan: planId, issues: created }, null, 2)}\n`);
     }
     issue.number ??= created[issue.key].number;
+    attempt(`#${issue.number} labels`, () => {
+      const missing = setLabels(repo, issue.number, names(issue.now), labels);
+      if (missing.length) throw new GitHubError(`GitHub did not set ${missing.join(', ')} (labels need triage access)`);
+    });
     const own = issue.live?.id ?? created[issue.key].id;
 
     if (blockers.length) {
@@ -475,7 +516,7 @@ function apply(folder, approved) {
   for (const issue of order) {
     attempt(`#${issue.number} order section`, () => {
       const now = api('GET', `repos/${repo}/issues/${issue.number}`);
-      const body = desired(repo, now, issue.why, issue.parentText).body(issue.why);
+      const { body } = desired(repo, now, issue.why, issue.parentText);
       if (body !== unix(now.body)) api('PATCH', `repos/${repo}/issues/${issue.number}`, { body });
     });
   }
@@ -501,28 +542,37 @@ function audit(repo, write) {
     const problems = missing.length ? [`no ${missing.join(', no ')} label`] : [];
     const repairs = [];
     const links = issue.issue_dependencies_summary ?? {};
-    if (links.total_blocked_by || links.total_blocking) {
+    if (links.total_blocked_by || links.total_blocking || block.blocks || Object.keys(block.why).length) {
       const want = desired(repo, issue);
-      if (want.linked && want.blocked !== has(labels, BLOCKED)) {
+      if ((want.linked || want.unlinked.length) && want.blocked !== has(labels, BLOCKED)) {
         repairs.push([want.blocked ? 'has an open blocker but no "blocked" label' : 'every blocker is closed, "blocked" can go',
           () => setBlocked(repo, issue.number, want.blocked)]);
       }
       // Issues without the section keep their text: adding one is a change of somebody's issue, so it needs a plan.
-      // A blocker named only in the text (linking it failed) must not be lost by writing the section again.
-      const onlyInText = !want.linked && Object.keys(block.why).length;
-      if (block.exists && !onlyInText && want.body() !== unix(issue.body)) {
-        repairs.push(['the order section is out of date', () => api('PATCH', `repos/${repo}/issues/${issue.number}`, { body: want.body() })]);
+      if (block.exists && want.body !== unix(issue.body)) {
+        repairs.push(['the order section is out of date', () => {
+          // Read again: the list is minutes old by now, and the author may have edited the text.
+          const now = api('GET', `repos/${repo}/issues/${issue.number}`);
+          api('PATCH', `repos/${repo}/issues/${issue.number}`, { body: desired(repo, now).body });
+        }]);
       }
+      if (want.unlinked.length) problems.push(`the text names ${want.unlinked.join(', ')} as blocker, GitHub has no link`);
     }
     const parts = issue.sub_issues_summary ?? {};
     if (parts.total && parts.completed === parts.total) problems.push('every sub-issue is closed: check the acceptance criteria and close it');
-    if (!links.total_blocked_by) {
-      if (Object.keys(block.why).length) problems.push(`the text names ${Object.keys(block.why).join(', ')} as blocker, GitHub has no link`);
-      else if (has(labels, BLOCKED)) problems.push('"blocked" without a linked blocker');
+    if (!links.total_blocked_by && !block.unlinked.length && has(labels, BLOCKED)) problems.push('"blocked" without a linked blocker');
+    const repaired = [];
+    for (const [text, repair] of repairs) {
+      try {
+        if (write) repair();
+        (write ? repaired : problems).push(write ? `repaired: ${text}` : text);
+      } catch (error) {
+        if (!(error instanceof GitHubError)) throw error;
+        problems.push(`${text}, and the repair failed: ${error.message}`);
+      }
     }
-    if (write) for (const [, repair] of repairs) repair();
-    const lines = [...problems, ...repairs.map(([text]) => (write ? `repaired: ${text}` : text))];
-    findings += problems.length + (write ? 0 : repairs.length);
+    const lines = [...problems, ...repaired];
+    findings += problems.length;
     if (lines.length) console.log(`#${issue.number} ${issue.title}\n${lines.map((line) => `  - ${line}`).join('\n')}`);
   }
   console.log(findings ? `${findings} findings` : 'Nothing left to fix');

@@ -20,7 +20,7 @@ const fail = (status) => {
 };
 
 if (method !== 'GET') state.log.push(`${method} ${path}`);
-if (state.fail?.some((pattern) => new RegExp(pattern).test(`${method} ${path}`))) fail(403);
+if (state.fail?.some((pattern) => new RegExp(pattern).test(`${method} ${path} ${data?.issue_id ?? ''}`))) fail(403);
 const [, home, rest] = path.match(/^repos\/([^/]+\/[^/]+)\/(.*)$/);
 const repo = state.repos[home];
 if (!repo) fail(404);
@@ -54,7 +54,8 @@ if (rest === 'labels') {
 if (rest === 'issues') {
   if (method === 'GET') finish(page(repo.issues.filter((issue) => issue.state === 'open').map((issue) => view({ name: home, issue }))));
   const number = 1 + Math.max(0, ...repo.issues.map((issue) => issue.number));
-  const issue = { number, id: number * 1000, state: 'open', ...data };
+  // state.noLabels: an account without triage access, GitHub drops the labels without an error.
+  const issue = { number, id: number * 1000, state: 'open', ...data, labels: state.noLabels ? [] : data.labels };
   repo.issues.push(issue);
   finish(view({ name: home, issue }));
 }
@@ -67,10 +68,10 @@ if (!sub) {
 }
 if (sub === 'labels') {
   issue.labels = [...new Set([...issue.labels, ...data.labels])];
-  finish([]);
+  finish(issue.labels.map((name) => ({ name })));
 }
 if (sub.startsWith('labels/')) {
-  issue.labels = issue.labels.filter((label) => label !== sub.slice(7));
+  issue.labels = issue.labels.filter((label) => label !== decodeURIComponent(sub.slice(7)));
   finish([]);
 }
 if (sub === 'dependencies/blocking') finish(page(all.filter((other) => other.issue.blockedBy?.includes(issue.id)).map(view)));

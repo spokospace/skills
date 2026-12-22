@@ -51,7 +51,8 @@ test('a claim sets the label, stops a second run of the same account, and ends w
   assert.equal(gh.call('release', '7', '--run', 'other', '--outcome', 'x').status, 3);
   assert.equal(gh.call('release', '7', '--run', run, '--outcome', 'PR #8').status, 0);
   assert.deepEqual(gh.state().item.labels, []);
-  assert.match(gh.state().comments[0].body, /Claim-State: released[\s\S]*PR #8/);
+  assert.match(gh.state().comments[0].body, /Claim-State: released/);
+  assert.match(gh.state().comments[1].body, /PR #8/);
   assert.equal(gh.call('check', '7').status, 0);
   assert.equal(gh.call('beat', '7', '--run', run).status, 3);
 });
@@ -83,6 +84,24 @@ test('a sign of life that crosses a takeover does not bring the old claim back',
   const { status, text } = gh.call('beat', '7', '--run', 'old');
   assert.equal(status, 3, text);
   assert.match(gh.state().comments[0].body, /Claim-State: active/);
+  assert.equal(gh.call('beat', '7', '--run', 'new').status, 0);
+});
+
+test('a sign of life that crosses the release does not bring the claim back', (t) => {
+  const ended = claimed('x', { id: 9, body: '🤖 Released this claim: done\n\nClaim-Ended: old' });
+  const gh = setup(t, { comments: [claimed('old')], takeover: ended });
+  assert.equal(gh.call('beat', '7', '--run', 'old').status, 3);
+  assert.match(gh.state().comments[0].body, /Claim-State: active/);
+  assert.deepEqual(gh.state().item.labels, []);
+  assert.equal(gh.call('check', '7').status, 0);
+});
+
+test('a release that crosses a takeover leaves the label of the new run', (t) => {
+  const fresh = claimed('new', { id: 9 });
+  fresh.body += '\nClaim-Replaces: old';
+  const gh = setup(t, { item: { labels: ['in-progress'] }, comments: [claimed('old')], takeover: fresh });
+  assert.equal(gh.call('release', '7', '--run', 'old', '--outcome', 'x').status, 0);
+  assert.deepEqual(gh.state().item.labels, ['in-progress']);
   assert.equal(gh.call('beat', '7', '--run', 'new').status, 0);
 });
 

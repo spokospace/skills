@@ -57,23 +57,24 @@ const oneLine = (text) => text.replace(/[\s`]+/g, ' ').trim();
  * a claim comment from before those fields existed counts too, under the name "comment-<id>".
  * Apps count although GitHub gives them no association: only the owner can install one. The first line has to be
  * that of a claim, so a review bot that quotes one reserves nothing.
- * A takeover is stated in the comment of the new run, whatever its state is now. The old comment decides nothing:
- * a late sign of life of the old run may write "active" into it again.
+ * The end of a claim is stated in another comment: that of the run that took over, or that of the release. What the
+ * claim comment says is not enough, a late sign of life may write "active" into it again.
  */
 function claims(repo, number) {
-  const all = list(`repos/${repo}/issues/${number}/comments`)
-    .filter(({ body, user, author_association: role }) => (TRUSTED.includes(role) || user?.type === 'Bot') && /^🤖 Claiming this /.test(body ?? ''))
+  const trusted = list(`repos/${repo}/issues/${number}/comments`)
+    .filter(({ body, user, author_association: role }) => body && (TRUSTED.includes(role) || user?.type === 'Bot'));
+  const ended = new Set(trusted.map(({ body }) => (/^🤖 (?:Claiming|Released) this /.test(body) ? field(body, 'Claim-Replaces') ?? field(body, 'Claim-Ended') : null)));
+  return trusted.filter(({ body }) => /^🤖 Claiming this /.test(body))
     .map(({ id, body, user, updated_at: seen }) => ({
       id, body, seen,
       state: field(body, 'Claim-State') ?? 'active',
       run: field(body, 'Claim-Run') ?? `comment-${id}`,
       agent: field(body, 'Claim-Agent') ?? user.login,
       branch: field(body, 'Claim-Branch'),
-      replaces: field(body, 'Claim-Replaces'),
       stale: hoursSince(seen) > STALE_HOURS,
-    }));
-  const replaced = new Set(all.map(({ replaces }) => replaces));
-  return all.filter(({ state, run }) => state === 'active' && !replaced.has(run)).sort((a, b) => a.id - b.id);
+    }))
+    .filter(({ state, run }) => state === 'active' && !ended.has(run))
+    .sort((a, b) => a.id - b.id);
 }
 
 const describe = (claim) => `run ${claim.run} (${claim.agent}${claim.branch ? `, branch ${claim.branch}` : ''}), `
@@ -220,9 +221,11 @@ function beat(repo, number, run) {
 
 function release(repo, number, run, outcome) {
   const mine = own(repo, number, run);
-  // The comment goes last: a run that dies in between still holds the claim instead of leaving a label nobody owns.
+  // The comments go last: a run that dies in between still holds the claim instead of leaving a label nobody owns.
   dropLabel(repo, number);
-  close(repo, mine, 'released', `Released ${new Date().toISOString()}: ${oneLine(outcome)}`);
+  api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🤖 Released this claim: ${oneLine(outcome)}\n\nClaim-Ended: ${run}` });
+  close(repo, mine, 'released', `Released ${new Date().toISOString()}.`);
+  if (claims(repo, number).length) setLabel(repo, number); // of a run that took over in the same moment
   console.log(`Released ${repo}#${number}`);
 }
 

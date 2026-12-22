@@ -32,17 +32,30 @@ the result, because the label names are the same.
 - One issue is one pull request that leaves the product working. Two results that can ship apart are two issues.
 - A phase of an accepted spec is one issue, and its `Depends on` becomes `blockedBy`.
 - A decision that only the owner can make and that others wait for is an issue of its own, and it blocks them.
-- Three or more issues with one goal get a parent issue that explains the goal. Set `parent` on the children:
-  GitHub then shows the list and the progress. Do not write the list by hand.
 - A feature with open design decisions needs a spec first (`plan-spec`); the issue links it.
+
+### Is it a large change?
+
+Decide this for every brief, also when nobody said "epic". A change is large when **one goal needs four or more
+issues**: four pull requests that each leave the product working. Count the parts you really cut, not files, lines
+or how important it sounds. Not large: one mechanical edit across many files (one issue), several unrelated
+requests in one brief (separate issues), two or three issues in a row (blockers are enough).
+
+A large change gets an epic in the same plan, without asking first; the approval in step 5 covers it. The epic is
+an entry with `"epic": true` and a text from `assets/epic-template.md`, and every part has `"parent": "<its key>"`.
+Its priority and risk are the highest of its parts. Blockers go between the parts, not on the epic. GitHub shows the
+parts and the progress, so do not list them in the text.
+
+An existing issue that turns out to be large becomes the epic itself: an entry with its `number` and
+`"epic": true`, and new issues for the parts. When an epic for the goal is already open, use it as `parent` (`"#12"`).
 
 ## 3. Write the plan
 
 Make a new folder outside the repository, in the temporary directory your harness gives you: one Markdown file per
-new issue, from `assets/issue-template.md`, and `plan.json`, shaped like `assets/plan-example.json`.
+new issue, from `assets/issue-template.md` (an epic: `assets/epic-template.md`), and `plan.json`, shaped like `assets/plan-example.json`.
 
 **Text.** English, whatever language the brief is in. Interface texts stay in their own language, in quotes. Write
-for someone who was not in the conversation: no "as discussed", no names of plan keys. Keep all seven headings.
+for someone who was not in the conversation: no "as discussed", no names of plan keys. Keep all headings of the template.
 Leave out what does not help to do the work; a small fix can have one sentence per section. What you do not know
 goes to "Open questions", never into the specification as a guess. No passwords, tokens or personal data, and in a
 public repository no unpatched security hole: stop and tell the person instead.
@@ -91,6 +104,7 @@ text once as the person who will do the work.
 
 Show in the conversation, in the person's language:
 
+- when the change is large: that you propose an epic, and why the work does not fit in fewer issues;
 - the table from `check` (steps, labels, blockers), the reason for each priority and risk, and the labels to create;
 - the full text of each issue; for more than three, a summary of two sentences each and where the files are;
 - what you are unsure about: a label that could go either way, a blocker you suspect.
@@ -120,11 +134,11 @@ node <this skill's directory>/scripts/issues.mjs audit --repo <owner/name>   # r
 node <this skill's directory>/scripts/issues.mjs sync --repo <owner/name>    # repairs what follows from the links
 ```
 
-`audit` lists open issues without a type, priority or risk label, blocked issues whose blockers are closed, and
-blockers named only in words. `sync` corrects the `blocked` label and the order section from GitHub's links, also after
+`audit` lists open issues without a type, priority or risk label, blocked issues whose blockers are closed,
+blockers named only in words, and epics whose parts are all closed. `sync` corrects the `blocked` label and the order section from GitHub's links, also after
 somebody links or unlinks a blocker by hand, and never removes a `blocked` label that has no link behind it. Run `sync`
 when asked to or after closing an issue that blocked others. What `audit` finds missing beyond that needs a judgment,
 so it goes through a plan and approval, as in step 3.
 
-Before starting any issue, read its blockers. With one still open, do not start: say which one and propose doing
+Before starting any issue, read its blockers. An epic is not started itself: take one of its open parts. With one still open, do not start: say which one and propose doing
 that first.

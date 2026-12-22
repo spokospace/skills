@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const asset = (name) => readFileSync(join(here, '..', 'assets', name), 'utf8');
 const BODY = asset('issue-template.md').replaceAll('TODO: ', '');
+const EPIC_BODY = asset('epic-template.md').replaceAll('TODO: ', '');
 const STANDARD = [
   'bug', 'feature', 'refactor', 'security', 'dependencies', 'documentation', 'blocked',
   'priority-extreme', 'priority-high', 'priority-medium', 'priority-low', 'risk-high', 'risk-medium', 'risk-low',
@@ -107,15 +108,17 @@ test('apply creates blockers first, links them, labels them and writes the order
     issues: [
       issue('third', { parent: 'epic', blockedBy: [{ on: 'second', why: 'uses its table' }, { on: 'o/other#7', why: 'fixed there' }] }),
       issue('second', { parent: 'epic' }),
-      issue('epic'),
+      issue('epic', { epic: true }),
       issue('urgent', { priority: 'priority-high' }),
     ],
-    other: [live(7)], repo: { labels: ['bug'] },
+    bodies: { epic: EPIC_BODY }, other: [live(7)], repo: { labels: ['bug'] },
   });
   const { status, out } = s.apply();
   assert.equal(status, 0, out);
   assert.deepEqual(s.state().repos['o/r'].issues.map((one) => one.title), ['urgent', 'epic', 'second', 'third'].map((key) => `Title of ${key}`));
-  assert.deepEqual([...s.state().repos['o/r'].labels].sort(), [...STANDARD].sort());
+  assert.deepEqual([...s.state().repos['o/r'].labels].sort(), [...STANDARD, 'epic'].sort());
+  assert.ok(s.find(2).labels.includes('epic'));
+  assert.match(s.find(2).body, /nothing\.\n>\n> \*\*Epic:\*\* the work is in the sub-issues/);
   const [second, third] = [s.find(3), s.find(4)];
   assert.deepEqual(third.blockedBy, [3000, 7000]);
   assert.deepEqual(third.labels, ['feature', 'priority-medium', 'risk-low', 'blocked']);
@@ -205,6 +208,40 @@ test('sync picks up a blocker linked by hand on GitHub', (t) => {
   assert.ok(s.find(2).labels.includes('blocked'));
   assert.match(s.find(2).body, /> - #1\n/);
   assert.match(s.find(1).body, /\*\*Blocks:\*\* #2/);
+});
+
+test('four issues that depend on each other ask for an epic, three do not', (t) => {
+  const chain = ['a', 'b', 'c', 'd'].map((key, n, keys) => issue(key, n ? { blockedBy: [{ on: keys[n - 1], why: 'x' }] } : {}));
+  assert.match(setup(t, { issues: chain }).check().out, /Note: a, b, c, d depend on each other: a large change/);
+  assert.doesNotMatch(setup(t, { issues: chain.slice(0, 3) }).check().out, /Note:/);
+  assert.doesNotMatch(setup(t, { issues: ['a', 'b', 'c', 'd'].map((key) => issue(key)) }).check().out, /Note:/);
+  const whole = [issue('big', { epic: true }), ...chain.map((one) => ({ ...one, parent: 'big' }))];
+  const { status, out } = setup(t, { issues: whole, bodies: { big: EPIC_BODY } }).check();
+  assert.equal(status, 0, out);
+  assert.doesNotMatch(out, /Note:/);
+  assert.match(out, /\| epic \| big/);
+});
+
+test('a small epic is questioned, a parent that is no epic is an error', (t) => {
+  const child = issue('a', { parent: 'big' });
+  assert.match(setup(t, { issues: [issue('big', { epic: true }), child], bodies: { big: EPIC_BODY } }).check().out, /really large\?/);
+  rejects(t, { issues: [issue('big'), child] }, /needs "epic": true/);
+});
+
+test('an existing issue that turned out large becomes an epic, and audit says when its parts are done', (t) => {
+  const s = setup(t, {
+    issues: [{ ...issue('big', { epic: true }), title: undefined, file: undefined, number: 1 }, issue('a', { parent: 'big' })],
+    repo: { issues: [live(1)] },
+  });
+  const { status, out } = s.apply();
+  assert.equal(status, 0, out);
+  assert.ok(s.find(1).labels.includes('epic'));
+  assert.match(s.find(1).body, /\*\*Epic:\*\*[\s\S]*Reported text$/);
+  assert.equal(s.run('audit', '--repo', 'o/r').status, 0);
+  const state = s.state();
+  state.repos['o/r'].issues[1].state = 'closed';
+  s.write(state);
+  assert.match(s.run('audit', '--repo', 'o/r').out, /#1 .*\n {2}- every sub-issue is closed/);
 });
 
 test('a wrong call exits with 2', (t) => {

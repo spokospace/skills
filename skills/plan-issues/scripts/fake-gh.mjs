@@ -32,6 +32,10 @@ const view = ({ name, issue }) => ({
   body: issue.body ?? null,
   labels: issue.labels.map((label) => ({ name: label })),
   html_url: `https://github.com/${name}/issues/${issue.number}`,
+  sub_issues_summary: {
+    total: issue.children?.length ?? 0,
+    completed: (issue.children ?? []).filter((id) => byId(id).issue.state === 'closed').length,
+  },
   issue_dependencies_summary: {
     total_blocked_by: issue.blockedBy?.length ?? 0,
     total_blocking: all.filter((other) => other.issue.blockedBy?.includes(issue.id)).length,

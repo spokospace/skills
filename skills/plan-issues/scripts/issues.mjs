@@ -32,7 +32,10 @@ const RISKS = {
   'risk-low': ['0e8a16', 'Isolated, low blast radius'],
 };
 const BLOCKED = 'blocked';
-const STANDARD = { ...TYPES, ...PRIORITIES, ...RISKS, [BLOCKED]: ['b60205', 'Blocked by a dependency'] };
+const EPIC = 'epic';
+// One goal cut into this many issues is a large change and gets an epic; below it blockers are enough.
+const LARGE = 4;
+const STANDARD = { ...TYPES, ...PRIORITIES, ...RISKS, [BLOCKED]: ['b60205', 'Blocked by a dependency'], [EPIC]: ['3e4b9e', 'Large change, the work is in its sub-issues'] };
 // Workflow state of pull requests and claims; never part of planning.
 const RESERVED = [
   'review', 'changes-requested', 'qa', 'qa-failed', 'merge-queue', 'do-not-merge', 'needs-qa', 'skip-qa',
@@ -41,6 +44,7 @@ const RESERVED = [
 const SECTIONS = [
   'Summary', 'Problem', 'Specification', 'Out of scope', 'Acceptance criteria', 'How to verify', 'Open questions',
 ];
+const EPIC_SECTIONS = ['Summary', 'Problem', 'Approach', 'Out of scope', 'Acceptance criteria', 'Open questions'];
 const OPEN = '<!-- plan-issues:order -->';
 const CLOSE = '<!-- /plan-issues:order -->';
 const BLOCK = new RegExp(`${OPEN}[\\s\\S]*?${CLOSE}\\n*`);
@@ -104,12 +108,13 @@ function readBlock(body) {
 }
 
 /** Says what has to be closed first, not what is open now, so it stays true when a blocker closes. */
-function withBlock(body, { why, blocking = [], parent }) {
+function withBlock(body, { why, blocking = [], parent, epic }) {
   const refs = Object.keys(why);
   const lines = refs.length
     ? ['> [!IMPORTANT]', '> **Blocked by** (start only when all of these are closed):', '>',
       ...refs.map((ref) => `> - ${ref}${why[ref] ? `: ${why[ref]}` : ''}`)]
-    : ['> [!NOTE]', '> **Blocked by:** nothing, can be started on its own.'];
+    : ['> [!NOTE]', `> **Blocked by:** nothing${epic ? '.' : ', can be started on its own.'}`];
+  if (epic) lines.push('>', '> **Epic:** the work is in the sub-issues. Pick one that is not blocked.');
   if (blocking.length) lines.push('>', `> **Blocks:** ${blocking.join(', ')}`);
   if (parent) lines.push('>', `> **Part of:** ${parent}`);
   return `${OPEN}\n${lines.join('\n')}\n${CLOSE}\n\n${unix(body).replace(BLOCK, '')}`;
@@ -129,7 +134,7 @@ function desired(repo, issue, planned = {}, parent) {
   return {
     linked: blockers.length > 0,
     blocked: blockers.some((blocker) => blocker.state === 'open'),
-    body: (extra = {}) => withBlock(issue.body, { why: { ...extra, ...why }, blocking, parent: parent ?? old.parent }),
+    body: (extra = {}) => withBlock(issue.body, { why: { ...extra, ...why }, blocking, parent: parent ?? old.parent, epic: has(names(issue), EPIC) }),
   };
 }
 
@@ -199,7 +204,7 @@ function readPlan(folder) {
     if (!(issue.risk in RISKS)) fail(`"risk" must be one of ${Object.keys(RISKS).join(', ')}`);
     for (const name of ['priorityWhy', 'riskWhy']) if (!issue[name]?.trim()) fail(`"${name}" is empty`);
     for (const label of issue.labels ?? []) {
-      if (has(Object.keys(STANDARD), label)) fail(`"${label}" in "labels": use type, priority, risk or blockedBy`);
+      if (has(Object.keys(STANDARD), label)) fail(`"${label}" in "labels": use type, priority, risk, epic or blockedBy`);
       if (has(RESERVED, label)) fail(`"${label}" belongs to pull requests and running work, not to planning`);
     }
     issue.blockers = [];
@@ -214,6 +219,7 @@ function readPlan(folder) {
       issue.parentRef = resolve(issue.parent);
       if (!issue.parentRef) fail(`parent "${issue.parent}" is neither a key of the plan nor an issue`);
       else if (issue.parentRef.key === issue.key) fail('is its own parent');
+      else if (issue.parentRef.key && !byKey.get(issue.parentRef.key).epic) fail(`parent "${issue.parent}" needs "epic": true`);
     }
 
     if (issue.number) {
@@ -229,7 +235,7 @@ function readPlan(folder) {
     issue.body = unix(readFileSync(join(folder, issue.file), 'utf8'));
     hash.update(`\0${issue.key}\0${issue.body}`);
     const sections = sectionsOf(issue.body);
-    for (const name of SECTIONS) {
+    for (const name of issue.epic ? EPIC_SECTIONS : SECTIONS) {
       if (!(name in sections)) fail(`the section "## ${name}" is missing`);
       else if (!sections[name].trim()) fail(`the section "## ${name}" is empty`);
     }
@@ -259,13 +265,33 @@ function sortByOrder(issues, errors) {
       return [];
     }
     const next = ready.reduce((best, issue) => (urgency.indexOf(issue.priority) < urgency.indexOf(best.priority) ? issue : best));
-    // A parent is a container, not a piece of work, so it is shown without a step.
-    next.container = issues.some((issue) => issue.parentRef?.key === next.key);
     next.step = 1 + Math.max(0, ...next.blockers.filter((ref) => ref.key).map((ref) => done.get(ref.key).step));
     done.set(next.key, next);
     waiting.splice(waiting.indexOf(next), 1);
   }
   return [...done.values()];
+}
+
+/** Size of the change, judged by the plan: many issues tied together without an epic, or an epic with little in it. */
+function sizeNotes(issues) {
+  const notes = [];
+  const loose = issues.filter((issue) => !issue.epic && !issue.parentRef);
+  const group = new Map(loose.map((issue) => [issue.key, new Set([issue.key])]));
+  for (const issue of loose) {
+    for (const { key } of issue.blockers) {
+      if (!group.has(key) || group.get(key) === group.get(issue.key)) continue;
+      const joined = new Set([...group.get(key), ...group.get(issue.key)]);
+      for (const member of joined) group.set(member, joined);
+    }
+  }
+  for (const members of new Set(group.values())) {
+    if (members.size >= LARGE) notes.push(`${[...members].join(', ')} depend on each other: a large change, give them an epic`);
+  }
+  for (const epic of issues.filter((issue) => issue.epic && !issue.number)) {
+    const parts = issues.filter((issue) => issue.parentRef?.key === epic.key).length;
+    if (parts < LARGE) notes.push(`${epic.key}: an epic with ${parts} sub-issues, is the change really large? Below ${LARGE} blockers are enough`);
+  }
+  return notes;
 }
 
 const createdFile = (folder) => join(folder, 'created.json');
@@ -275,10 +301,10 @@ const readCreated = (folder) => (existsSync(createdFile(folder)) ? JSON.parse(re
 /** Everything that depends on the current state of GitHub. Writes nothing. */
 function lookAtGitHub(read, created) {
   const { plan, issues, errors } = read;
-  const notes = [];
+  const notes = sizeNotes(issues);
   const live = list(`repos/${plan.repo}/labels`).map((label) => label.name);
   const newLabels = Object.entries(STANDARD)
-    .filter(([name]) => !has(live, name))
+    .filter(([name]) => !has(live, name) && (name !== EPIC || issues.some((issue) => issue.epic)))
     .map(([name, [color, description]]) => ({ name, color, description, why: 'standard set' }));
   for (const label of plan.newLabels ?? []) {
     if (!/^[0-9a-f]{6}$/i.test(label.color ?? '') || !label.name || !label.description || !label.why) {
@@ -332,7 +358,8 @@ function lookAtGitHub(read, created) {
   return { newLabels, notes };
 }
 
-const stepOf = (issue) => (issue.container ? 'parent' : issue.step);
+const stepOf = (issue) => (issue.epic ? 'epic' : issue.step);
+const labelsOf = (issue) => [issue.type, issue.priority, issue.risk, ...(issue.epic ? [EPIC] : []), ...(issue.labels ?? [])];
 const show = (ref) => ref.key ?? `${ref.repo}#${ref.number}`;
 const cell = (text) => String(text).replace(/\|/g, '\\|');
 
@@ -342,7 +369,7 @@ function printPlan({ plan, issues, order, id }, { newLabels, notes }, created) {
     console.log('| Step | Issue | Title | Labels | Blocked by |\n|---|---|---|---|---|');
     for (const issue of order) {
       const name = issue.number ? `#${issue.number}` : created[issue.key] ? `${issue.key} (created: #${created[issue.key].number})` : issue.key;
-      const labels = [issue.type, issue.priority, issue.risk, ...(issue.labels ?? [])].join(', ');
+      const labels = labelsOf(issue).join(', ');
       const now = issue.live ? ` (now: ${names(issue.live).join(', ') || 'none'})` : '';
       const blockers = issue.blockers.map((ref) => `${show(ref)}: ${ref.why}`).join('; ') || 'nothing';
       const parent = issue.parentRef ? ` (part of ${show(issue.parentRef)})` : '';
@@ -406,7 +433,7 @@ function apply(folder, approved) {
     const blockers = issue.blockers.map((ref) => ({ ...target(ref), why: ref.why }));
     issue.why = Object.fromEntries(blockers.map((blocker) => [text(blocker), blocker.why]));
     issue.parentText = issue.parentRef && text(target(issue.parentRef));
-    const labels = [issue.type, issue.priority, issue.risk, ...(issue.labels ?? [])];
+    const labels = labelsOf(issue);
     if (blockers.some((blocker) => blocker.open)) labels.push(BLOCKED);
 
     if (issue.live) {
@@ -416,7 +443,7 @@ function apply(folder, approved) {
     } else if (!created[issue.key]) {
       const made = api('POST', `repos/${repo}/issues`, {
         title: issue.title.trim(),
-        body: withBlock(issue.body, { why: issue.why, parent: issue.parentText }),
+        body: withBlock(issue.body, { why: issue.why, parent: issue.parentText, epic: issue.epic }),
         labels,
       });
       // Written at once, so that a run that stops here continues instead of creating the issue twice.
@@ -487,6 +514,8 @@ function audit(repo, write) {
         repairs.push(['the order section is out of date', () => api('PATCH', `repos/${repo}/issues/${issue.number}`, { body: want.body() })]);
       }
     }
+    const parts = issue.sub_issues_summary ?? {};
+    if (parts.total && parts.completed === parts.total) problems.push('every sub-issue is closed: check the acceptance criteria and close it');
     if (!links.total_blocked_by) {
       if (Object.keys(block.why).length) problems.push(`the text names ${Object.keys(block.why).join(', ')} as blocker, GitHub has no link`);
       else if (has(labels, BLOCKED)) problems.push('"blocked" without a linked blocker');

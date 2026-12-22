@@ -21,6 +21,7 @@
         "./skills/page-quality-review",
         "./skills/plan-issues",
         "./skills/claim-issue",
+        "./skills/edit-prose",
         "./skills/plan-prototype",
         "./skills/plan-spec",
         "./skills/qa-screenshots",

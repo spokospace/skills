@@ -59,6 +59,7 @@ const SETS = {
   laravel: {
     color: 'coral', name: 'Spoko Laravel', text: 'Filament v5 code that runs, and<br><b>seven specialist reviews</b><br>before you open a pull request.',
     chips: ['/laravel-review', null, '/filament-v5'], scene: laravelScene,
+    ascii: { logo: 'laravel', words: 'laravel-review·filament-v5·' },
     foot: [['laravel', 'Built for', 'Laravel'], ['filament', 'Built for', 'Filament v5', 'wide']],
   },
 };
@@ -110,6 +111,37 @@ function laravelScene() {
     <p class="note"><b>v5</b> Tables\\Actions no longer exists</p></div>`;
 }
 
+/* A logo written with the names of the skills, in a field of drifting characters: runs in the page. */
+async function drawAscii({ svg, words, ink, accent, height }) {
+  const CELL_W = 13, CELL_H = 23, SIZE = Math.min(height * 0.95, 1000), LEFT = 900, TOP = (height - SIZE) / 2 - height * 0.03;
+  const image = new Image();
+  image.src = `data:image/svg+xml,${encodeURIComponent(svg.replace('<svg', '<svg width="960" height="960"'))}`;
+  await image.decode();
+  const cols = Math.ceil(1920 / CELL_W), rows = Math.ceil(height / CELL_H);
+  // The logo is sampled once per cell, so its lines come out as whole characters.
+  const small = new OffscreenCanvas(cols * 4, rows * 4).getContext('2d');
+  small.drawImage(image, (LEFT / CELL_W) * 4, (TOP / CELL_H) * 4, (SIZE / CELL_W) * 4, (SIZE / CELL_H) * 4);
+  const pixels = small.getImageData(0, 0, cols * 4, rows * 4).data;
+  const covered = (x, y) => {
+    let sum = 0;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) sum += pixels[((y * 4 + j) * cols * 4 + x * 4 + i) * 4 + 3];
+    return sum / (16 * 255);
+  };
+  const canvas = document.querySelector('canvas'), out = canvas.getContext('2d');
+  canvas.width = 3840; canvas.height = height * 2; out.scale(2, 2);
+  out.textBaseline = 'middle';
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const fade = Math.min(1, Math.max(0, (x * CELL_W - 1000) / 300)), on = covered(x, y);
+    const wave = Math.sin(x * 0.055 + y * 0.21) + Math.sin(x * 0.031 - y * 0.33 + 2) + Math.sin(y * 0.52 + x * 0.012);
+    const level = Math.floor(((wave + 3) / 6) * 7);
+    const mark = on > 0.3;
+    out.font = `${mark ? 700 : 400} 20px 'JetBrains Mono'`;
+    out.fillStyle = mark ? accent : ink;
+    out.globalAlpha = mark ? 0.95 : fade * 0.2;
+    out.fillText(mark ? words[(x + y * 5) % words.length] : '  .:~=+*'[level], x * CELL_W, y * CELL_H + CELL_H / 2);
+  }
+}
+
 function html(set, theme, height) {
   const t = THEMES[theme], c = COLORS[set.color][theme], wide = height < 1100;
   return `<!doctype html><meta charset="utf-8"><style>
@@ -154,7 +186,9 @@ function html(set, theme, height) {
   .diff div{display:flex;font:500 27px/1.75 'JetBrains Mono',monospace;margin:0 -52px;padding:0 52px;white-space:nowrap;font-variant-ligatures:none}.diff s{text-decoration:none;width:34px;font-weight:700}
   .diff code{font:inherit}.diff em{font-style:normal;color:${t.warn}}.diff .add{background:${t.good}22}.diff .add s{color:${t.good}}.diff .del{background:${t.bad}22}.diff .del s{color:${t.bad}}
   .diff p{font-size:28px;font-weight:600;margin:18px 0 38px}.diff p b{display:inline-block;font-size:23px;padding:6px 14px;margin-right:14px;color:${theme === 'dark' ? '#04101a' : '#fff'};background:${t.bad}}.diff p.note b{background:${c.a}}
-  </style>
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  .on-ascii .stage{left:1130px;top:${wide ? 268 : 500}px;width:820px;transform:${wide ? 'scale(.68)' : 'scale(.74)'} perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
+  </style>${set.ascii ? '<body class="on-ascii"><canvas></canvas>' : ''}
   <div class="left"><div class="eyebrow">Agent skills</div><h1>${set.name}<span>Skills</span></h1><div class="text">${set.text}</div></div>
   <div class="stage"><div class="panel">${set.scene(theme)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
   <div class="foot">${set.foot.map(([icon, label, name, cls = '']) => `<div><i class="${cls}">${logo(icon)}</i><span><small>${label}</small><strong>${name}</strong></span></div>`).join('')}
@@ -170,6 +204,8 @@ await Promise.all(wanted.flatMap((name) => [['light', 1280], ['dark', 1280], ['s
   const page = await browser.newPage({ viewport: { width: 1920, height } });
   await page.setContent(html(SETS[name], kind === 'light' ? 'light' : 'dark', height));
   await page.evaluate(() => document.fonts.ready);
+  const { ascii, color } = SETS[name], theme = kind === 'light' ? 'light' : 'dark';
+  if (ascii) await page.evaluate(drawAscii, { svg: logo(ascii.logo), words: ascii.words, ink: THEMES[theme].ink, accent: COLORS[color][theme].a, height });
   const picture = sharp(await page.screenshot());
   const file = join(HERE, `${name}-${kind}.${kind === 'social' ? 'png' : 'webp'}`);
   await (kind === 'social' ? picture.resize(1280, 640).png({ compressionLevel: 9 }) : picture.webp({ quality: 88 })).toFile(file);

@@ -384,8 +384,10 @@ function lookAtGitHub(read, created) {
       else if (issue.live?.state === 'closed') errors.push(`${issue.key}: #${issue.number} is closed`);
     } else if (!created[issue.key]) {
       const twin = titles.get(issue.title?.trim().toLowerCase());
-      if (twin?.body?.includes(markerOf(id, issue.key))) created[issue.key] = { number: twin.number, id: twin.id };
-      else if (twin) errors.push(`${issue.key}: #${twin.number} is open under the same title`);
+      if (twin?.body?.includes(markerOf(id, issue.key))) {
+        // GitHub takes all labels of a new issue or none: with the type there, needs-human was there too.
+        created[issue.key] = { number: twin.number, id: twin.id, ...(issue.needsHuman && has(names(twin), issue.type) && { asked: true }) };
+      } else if (twin) errors.push(`${issue.key}: #${twin.number} is open under the same title`);
     }
     for (const ref of [...issue.blockers, ...(issue.parentRef ? [issue.parentRef] : [])]) {
       if (ref.key) continue;
@@ -491,7 +493,7 @@ function apply(folder, approved) {
         labels,
       });
       // Written at once, so that a run that stops here continues instead of creating the issue twice.
-      created[issue.key] = { number: issue.now.number, id: issue.now.id };
+      created[issue.key] = { number: issue.now.number, id: issue.now.id, ...(has(names(issue.now), HUMAN) && { asked: true }) };
       writeFileSync(createdFile(folder), `${JSON.stringify({ plan: planId, issues: created }, null, 2)}\n`);
     }
     issue.number ??= created[issue.key].number;

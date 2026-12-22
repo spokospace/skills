@@ -109,6 +109,10 @@ test('repeating a question or an answer that failed halfway does not post it twi
   gh.set({ fail: null });
   assert.equal(gh.call('answer', '7', '--text', 'The new one').status, 0);
   assert.equal(count(gh, '🙋 **Answered'), 1);
+  const { item, comments } = gh.state();
+  gh.set({ item: { ...item, labels: ['needs-human'] }, comments: [...comments, { ...comments[0], id: 2000, body: 'And for the backup?' }] });
+  assert.equal(gh.call('answer', '7', '--text', 'The new one').status, 0);
+  assert.equal(count(gh, '🙋 **Answered'), 2, 'the same words answer a later question');
 });
 
 test('of two runs in the same second the older comment wins and the loser leaves nothing', (t) => {

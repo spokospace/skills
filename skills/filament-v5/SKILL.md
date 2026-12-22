@@ -5,7 +5,7 @@ description: "Filament v5 namespaces, widget registration, Livewire URL sync, an
 
 # Filament v5 Conventions
 
-This project uses **Filament v5.0** with **Livewire 3.6.4**.
+For **Filament v5**, which requires **Livewire 4**. Check the exact versions in `composer.lock`.
 
 ## Namespace Map
 

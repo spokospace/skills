@@ -85,6 +85,12 @@ is a plan key, `#12`, or `owner/name#12` in another repository.
 - Name direct blockers only. If C waits for B and B waits for A, C does not list A.
 - Look also for open issues outside the plan that block it, and the other way round.
 
+**Waiting for a person.** When an open question stops the work from starting (a decision, access, a payment, an
+approval), set `"needsHuman": true` on that new issue. It gets the `needs-human` label, and "Open questions" says what is
+asked, the options and your recommendation. The person answers there and removes the label. Not for questions that can be settled
+during the work, and not for issues that only wait for that one: they get it in `blockedBy`. On an existing issue ask with
+the `claim-issue` skill.
+
 **Existing issues.** An entry with `number` instead of `title` and `file` gets labels, blockers, a parent and the
 order section at the top; its title and the rest of its text stay as they are. A different type, priority
 or risk label is replaced.
@@ -142,5 +148,5 @@ marked "not linked on GitHub" in the text and keeps counting. Run `sync`
 when asked to or after closing an issue that blocked others. What `audit` finds missing beyond that needs a judgment,
 so it goes through a plan and approval, as in step 3.
 
-Before starting any issue, read its blockers. An epic is not started itself: take one of its open parts. With one still open, do not start: say which one and propose doing
+Before starting any issue, read its blockers. Do not start one labeled `needs-human`: a person answers first. An epic is not started itself: take one of its open parts. With one still open, do not start: say which one and propose doing
 that first. Then reserve it with the `claim-issue` skill, when it is installed, so that no other session starts the same one.

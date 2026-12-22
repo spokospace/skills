@@ -1,5 +1,5 @@
 // A stand-in for `gh api` used by the tests: keeps one repository, o/r, in the JSON file named by FAKE_GH_STATE.
-// `lose` saves a posted comment but fails the call. `takeover` is a comment that appears just before a comment is changed.
+// `asked` puts the needs-human label on together with the next posted comment. `late` is a comment that appears just before the label is set. `lose` saves a posted comment but fails the call. `takeover` is a comment that appears just before a comment is changed.
 // `rival` is a comment of another run that appears together with the next posted one: id 1 is older, id 1e6 newer.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -29,7 +29,7 @@ const view = () => ({ ...item, labels: item.labels.map((name) => ({ name })) });
 if (rest.startsWith('git/matching-refs/')) end(0, state.refs.filter((ref) => ref.startsWith(`refs/${rest.slice(18)}`)).map((ref) => ({ ref })));
 if (rest === 'labels') end(0, state.labels.push(data.name) && data);
 if (rest.startsWith('labels/')) end(...(state.labels.includes(rest.slice(7)) ? [0, {}] : [1, 404]));
-if (rest === 'issues') end(0, page(item.labels.includes('in-progress') ? [view()] : []));
+if (rest === 'issues') end(0, page(item.labels.includes(new URLSearchParams(query).get('labels')) ? [view()] : []));
 const comment = rest.match(/^issues\/comments\/(\d+)$/);
 if (comment) {
   const index = state.comments.findIndex(({ id }) => id === Number(comment[1]));
@@ -44,10 +44,13 @@ if (!sub) end(0, view());
 if (sub === 'comments' && method === 'POST') {
   const mine = { id: 1000 + state.comments.length, user: { login: 'me' }, author_association: 'OWNER', updated_at: now, html_url: 'url', ...data };
   state.comments.push(mine, ...(state.rival ? [{ ...mine, ...state.rival }] : []));
+  if (state.asked) item.labels.push('needs-human');
   end(...(state.lose ? [1, 502] : [0, mine]));
 }
 if (sub === 'comments') end(0, page(state.comments));
 if (sub === 'labels') {
+  if (state.late) state.comments.push(state.late);
+  delete state.late;
   if (!state.dropLabels) item.labels = [...new Set([...item.labels, ...data.labels])];
   end(0, view().labels);
 }

@@ -4,6 +4,8 @@
 //        node claim.mjs check <number> --repo <owner/name>
 //        node claim.mjs beat <number> --repo <owner/name> --run <run id>
 //        node claim.mjs release <number> --repo <owner/name> --run <run id> --outcome <text>
+//        node claim.mjs ask <number> --repo <owner/name> --run <run id> --kind decision|access|payment|approval|information --text <question>
+//        node claim.mjs answer <number> --repo <owner/name> --text <what the person said>
 //        node claim.mjs list --repo <owner/name>
 // Exit 0 = yours, free or done; 1 = GitHub error, the claim failed; 2 = wrong call; 3 = do not start or stop working.
 // Talks to GitHub only through `gh api` (REST), which also works where GraphQL is refused.
@@ -12,6 +14,12 @@ import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
 const LABEL = 'in-progress';
+const HUMAN = 'needs-human';
+const LABELS = {
+  [LABEL]: { color: 'c5def5', description: 'An agent is working on this' },
+  [HUMAN]: { color: 'd93f0b', description: 'Waits for a person: a decision, access, payment or approval' },
+};
+const KINDS = ['decision', 'access', 'payment', 'approval', 'information'];
 const STALE_HOURS = 24;
 // Outsiders can comment on a public repository; only these can reserve work in it.
 const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
@@ -91,6 +99,7 @@ function obstacles(repo, number, item) {
   const found = [];
   const me = api('GET', 'user').login;
   if (item.state !== 'open') found.push({ text: 'it is closed' });
+  if (hasLabel(item, HUMAN)) found.push({ text: `it waits for a person ("${HUMAN}"): the question is in its comments or under "Open questions"` });
   const lock = omLock(repo, number, Boolean(item.pull_request));
   if (lock) found.push({ text: `an om-* skill holds ${lock}; a stalled one is retired by a person with the "claim-reset" label` });
   const others = item.assignees.filter(({ login }) => login !== me).map(({ login }) => login);
@@ -116,21 +125,21 @@ function obstacles(repo, number, item) {
 
 // ---------------------------------------------------------------- Commands
 
-function setLabel(repo, number) {
+function setLabel(repo, number, name = LABEL) {
   try {
-    api('GET', `repos/${repo}/labels/${LABEL}`);
+    api('GET', `repos/${repo}/labels/${name}`);
   } catch {
     try {
-      api('POST', `repos/${repo}/labels`, { name: LABEL, color: 'c5def5', description: 'An agent is working on this' });
+      api('POST', `repos/${repo}/labels`, { name, ...LABELS[name] });
     } catch { /* Another run created it a moment ago, or there is no right to: the next call tells. */ }
   }
-  const labels = api('POST', `repos/${repo}/issues/${number}/labels`, { labels: [LABEL] });
+  const labels = api('POST', `repos/${repo}/issues/${number}/labels`, { labels: [name] });
   // Without triage access GitHub drops labels and reports success.
-  if (!hasLabel({ labels }, LABEL)) throw new GitHubError(`GitHub did not set the "${LABEL}" label`);
+  if (!hasLabel({ labels }, name)) throw new GitHubError(`GitHub did not set the "${name}" label`);
 }
 
-function dropLabel(repo, number) {
-  if (hasLabel(api('GET', `repos/${repo}/issues/${number}`), LABEL)) api('DELETE', `repos/${repo}/issues/${number}/labels/${LABEL}`);
+function dropLabel(repo, number, name = LABEL) {
+  if (hasLabel(api('GET', `repos/${repo}/issues/${number}`), name)) api('DELETE', `repos/${repo}/issues/${number}/labels/${name}`);
 }
 
 /** Rewrites the state of a claim comment and says why below it. */
@@ -232,6 +241,22 @@ function release(repo, number, run, outcome) {
   console.log(`Released ${repo}#${number}`);
 }
 
+/** Hands the work to a person. The claim ends last: a run that dies in between still holds it and can repeat the call. */
+function ask(repo, number, run, kind, text) {
+  own(repo, number, run);
+  setLabel(repo, number, HUMAN);
+  api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🙋 **Needs a human: ${kind}.** ${text.trim()}` });
+  release(repo, number, run, `waits for a person (${kind})`);
+}
+
+/** The answer goes first: without it the next run would find neither the label nor what was decided. */
+function answer(repo, number, text) {
+  if (!hasLabel(api('GET', `repos/${repo}/issues/${number}`), HUMAN)) throw new Taken(`it has no "${HUMAN}" label: nothing waits for an answer`);
+  api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🙋 **Answered by a person:** ${text.trim()}` });
+  dropLabel(repo, number, HUMAN);
+  console.log(`Answered: ${repo}#${number}`);
+}
+
 function check(repo, number) {
   const item = api('GET', `repos/${repo}/issues/${number}`);
   const live = claims(repo, number);
@@ -249,12 +274,14 @@ function listClaims(repo) {
     console.log(`#${item.number} ${item.title}\n  ${first ? describe(first) : lock ?? 'label without a claim'}`);
   }
   if (!items.length) console.log('Nobody is working on anything');
+  const waiting = list(`repos/${repo}/issues?state=open&labels=${HUMAN}`);
+  if (waiting.length) console.log(`\nWaiting for a person:\n${waiting.map((item) => `#${item.number} ${item.title}`).join('\n')}`);
 }
 
 // ---------------------------------------------------------------- Call
 
 const usage = (message) => {
-  console.error(`${message}\nUsage: claim.mjs claim|check|beat|release <number> --repo <owner/name> [--run <run id>] [--outcome <text>] | list --repo <owner/name>`);
+  console.error(`${message}\nUsage: claim.mjs claim|check|beat|release <number> --repo <owner/name> [--run <run id>] [--outcome <text>] | ask <number> … --run <run id> --kind ${KINDS.join('|')} --text <question> | answer <number> … --text <answer> | list --repo <owner/name>`);
   process.exit(2);
 };
 let call;
@@ -262,7 +289,7 @@ try {
   call = parseArgs({
     allowPositionals: true,
     options: {
-      ...Object.fromEntries(['repo', 'agent', 'branch', 'run', 'outcome', 'take-over'].map((name) => [name, { type: 'string' }])),
+      ...Object.fromEntries(['repo', 'agent', 'branch', 'run', 'outcome', 'kind', 'text', 'take-over'].map((name) => [name, { type: 'string' }])),
       force: { type: 'boolean' },
     },
   });
@@ -270,7 +297,7 @@ try {
   usage(error.message);
 }
 const { values, positionals: [command, number, ...extra] } = call;
-const { repo, run, outcome } = values;
+const { repo, run, outcome, kind, text } = values;
 if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '')) usage('--repo <owner/name> is missing');
 if (extra.length || (command === 'list' ? number : !/^\d+$/.test(number ?? ''))) usage('Wrong call');
 try {
@@ -278,6 +305,8 @@ try {
   else if (command === 'check') check(repo, number);
   else if (command === 'beat' && run) beat(repo, number, run);
   else if (command === 'release' && run && outcome) release(repo, number, run, outcome);
+  else if (command === 'ask' && run && KINDS.includes(kind) && text?.trim()) ask(repo, number, run, kind, text);
+  else if (command === 'answer' && text?.trim()) answer(repo, number, text);
   else if (command === 'list') listClaims(repo);
   else usage('Wrong call');
 } catch (error) {

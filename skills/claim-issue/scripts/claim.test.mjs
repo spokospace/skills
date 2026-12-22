@@ -57,6 +57,25 @@ test('a claim sets the label, stops a second run of the same account, and ends w
   assert.equal(gh.call('beat', '7', '--run', run).status, 3);
 });
 
+test('a question for a person ends the claim and stops every run until it is answered', (t) => {
+  const gh = setup(t);
+  const { run } = gh.call('claim', '7');
+  const question = ['--kind', 'decision', '--text', '301 or 410?\n\nA) 301\nB) 410'];
+  assert.equal(gh.call('ask', '7', '--run', run, '--kind', 'other', '--text', 'x').status, 2);
+  assert.equal(gh.call('ask', '7', '--run', 'other', ...question).status, 3);
+  assert.deepEqual(gh.state().item.labels, ['in-progress']);
+  assert.equal(gh.call('ask', '7', '--run', run, ...question).status, 0);
+  assert.deepEqual(gh.state().item.labels, ['needs-human']);
+  assert.match(gh.state().comments[1].body, /Needs a human: decision\.\*\* 301 or 410\?\n\nA\) 301/);
+  refused(gh, /waits for a person/, '--force');
+  assert.match(gh.call('list').text, /Waiting for a person:\n#7 Seven/);
+  assert.equal(gh.call('answer', '7', '--text', 'A').status, 0);
+  assert.match(gh.state().comments.at(-1).body, /Answered by a person:\*\* A/);
+  assert.equal(gh.call('answer', '7', '--text', 'A').status, 3);
+  assert.equal(gh.call('claim', '7').status, 0);
+  refused(setup(t, { item: { labels: ['needs-human'], pull_request: {} } }), /waits for a person/);
+});
+
 test('of two runs in the same second the older comment wins and the loser leaves nothing', (t) => {
   const loser = setup(t, { rival: claimed('rival', { id: 1 }) });
   refused(loser, /another run was faster: run rival/);

@@ -29,7 +29,7 @@ const view = () => ({ ...item, labels: item.labels.map((name) => ({ name })) });
 if (rest.startsWith('git/matching-refs/')) end(0, state.refs.filter((ref) => ref.startsWith(`refs/${rest.slice(18)}`)).map((ref) => ({ ref })));
 if (rest === 'labels') end(0, state.labels.push(data.name) && data);
 if (rest.startsWith('labels/')) end(...(state.labels.includes(rest.slice(7)) ? [0, {}] : [1, 404]));
-if (rest === 'issues') end(0, page(item.labels.includes('in-progress') ? [view()] : []));
+if (rest === 'issues') end(0, page(item.labels.includes(new URLSearchParams(query).get('labels')) ? [view()] : []));
 const comment = rest.match(/^issues\/comments\/(\d+)$/);
 if (comment) {
   const index = state.comments.findIndex(({ id }) => id === Number(comment[1]));

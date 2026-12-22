@@ -13,7 +13,7 @@ const asset = (name) => readFileSync(join(here, '..', 'assets', name), 'utf8');
 const BODY = asset('issue-template.md').replaceAll('TODO: ', '');
 const EPIC_BODY = asset('epic-template.md').replaceAll('TODO: ', '');
 const STANDARD = [
-  'bug', 'feature', 'refactor', 'security', 'dependencies', 'documentation', 'blocked',
+  'bug', 'feature', 'refactor', 'security', 'dependencies', 'documentation', 'blocked', 'needs-human',
   'priority-extreme', 'priority-high', 'priority-medium', 'priority-low', 'risk-high', 'risk-medium', 'risk-low',
 ];
 const issue = (key, more = {}) => ({
@@ -102,6 +102,17 @@ test('issues that wait for each other are an error', (t) => {
   rejects(t, {
     issues: [issue('a', { blockedBy: [{ on: 'b', why: 'x' }] }), issue('b', { blockedBy: [{ on: 'a', why: 'x' }] })],
   }, /wait for each other: a, b/);
+});
+
+test('an issue that waits for a person has the label and the question', (t) => {
+  const asked = issue('a', { needsHuman: true });
+  const none = BODY.replace(/(## Open questions\n\n)[\s\S]*/, '$1None.\n');
+  rejects(t, { issues: [asked], bodies: { a: none } }, /without a question/);
+  rejects(t, { issues: [{ ...asked, title: undefined, file: undefined, number: 5 }], repo: { issues: [live(5)] } }, /is for new issues/);
+  rejects(t, { issues: [issue('a', { labels: ['needs-human'] })] }, /use type, .*needsHuman/);
+  const s = setup(t, { issues: [asked], bodies: { a: none.replace('None.', 'The owner decides: 301 or 410?') } });
+  assert.equal(s.apply().status, 0);
+  assert.ok(s.find(1).labels.includes('needs-human'));
 });
 
 test('a blocker less urgent than what it blocks is pointed out', (t) => {

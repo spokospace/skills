@@ -1,6 +1,6 @@
 ---
 name: claim-issue
-description: Reserve a GitHub issue or pull request before working on it, so that agents in parallel sessions (Claude Code, Codex, Paperclip and others) never do the same work twice. Sets the "in-progress" label and a claim comment with a run id, refuses work that another run, person or open pull request already covers or that waits for a blocker, and releases it at the end. Use before starting, continuing or fixing anything that belongs to an issue or a pull request, before choosing the next issue from a list, when asked who is working on what, and when a claim looks abandoned. Not for creating or labeling issues (plan-issues).
+description: Reserve a GitHub issue or pull request before working on it, so that agents in parallel sessions (Claude Code, Codex, Paperclip and others) never do the same work twice. Sets the "in-progress" label and a claim comment with a run id, refuses work that another run, person or open pull request already covers or that waits for a blocker or for a person, releases it at the end, and hands a question to a person with the "needs-human" label. Use before starting, continuing or fixing anything that belongs to an issue or a pull request, before choosing the next issue from a list, when asked who is working on what or what waits for a person, when work stops for a decision, access, payment or approval, and when a claim looks abandoned. Not for creating or labeling issues (plan-issues).
 license: MIT
 ---
 
@@ -48,11 +48,38 @@ node claim.mjs release <number> --repo <owner/name> --run <run id> --outcome "PR
 
 - After opening a pull request with `Fixes #<number>`: from then on the open pull request itself stops other runs.
 - When you give up, get blocked or hand over: say in the outcome what is done, where (branch) and what is missing.
-- When you only wait for an answer from a person, keep the claim if you will continue today; otherwise release it.
+- When you cannot go on without a person, use `ask` instead (below).
+
+## When only a person can decide
+
+A decision that is not yours, missing access, a payment, an approval, a fact nobody wrote down: ask, do not guess.
+
+```bash
+node claim.mjs ask <number> --repo <owner/name> --run <run id> --kind decision --text "<question>"
+```
+
+It sets the `needs-human` label, posts the question and releases the claim. `--kind` is `decision`, `access`,
+`payment`, `approval` or `information`. Write the text for someone who opens only this comment: one question, the
+options, what you recommend and why, what is done already and on which branch. Never ask for a password or token in a
+comment: say which one is missing and where to put it. Then take other work. If the person is in the
+conversation with you, ask them there and keep the claim.
+
+Nobody can claim it while the label is on, not even with `--force`. The person answers in a comment and removes
+the label. When they answer you in the conversation instead, write it down for the next run:
+
+```bash
+node claim.mjs answer <number> --repo <owner/name> --text "<what they decided>"
+```
+
+Only with a person's real answer: never answer your own or another agent's question.
+
+`needs-human` means that the work stands still. A finished pull request that waits for testing is something else:
+use the repository's own label for it (`needs-qa`, `needs-human-qa`). Everything that waits for a person, in all
+repositories: `https://github.com/issues?q=is:open+label:needs-human,needs-human-qa+user:<owner>`.
 
 ## Taking over
 
-`list --repo <owner/name>` shows who works on what and which claims look abandoned.
+`list --repo <owner/name>` shows who works on what, which claims look abandoned and what waits for a person.
 
 - **Abandoned** (24 hours): `claim … --take-over <run id>`. First look at the branch named in the claim and
   continue from it instead of starting again.
@@ -68,6 +95,7 @@ The Open Mercato skills claim on their own, with the same label and comment fiel
 their claims and locks, and they stop at its label and comment. It never removes their lock; a person retires a
 stalled one with the `claim-reset` label. An `om-*` run and this script starting in the same second
 can both miss each other, because they reserve in different ways; two runs of this script cannot.
+They do not know `needs-human`: before giving them an issue, run `check`.
 
 ## Making every session do it
 
@@ -77,6 +105,7 @@ start (`CLAUDE.md`, `AGENTS.md`), with the repository's approval process:
 ```markdown
 **Claim before work.** Before starting on an issue, or pushing to a pull request you did not open, use the
 `claim-issue` skill. If it refuses, do not start. Release the claim when the pull request is open or you stop.
+When only a person can decide, use its `ask` command (label `needs-human`) and take other work.
 ```
 
 Then commit the skill to the repository (`npx skills add spokospace/skills --skill claim-issue --copy`), so that

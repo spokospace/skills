@@ -33,9 +33,11 @@ const RISKS = {
 };
 const BLOCKED = 'blocked';
 const EPIC = 'epic';
+/** Shared with the claim-issue skill, which refuses to start such an issue. */
+const HUMAN = 'needs-human';
 // One goal cut into this many issues is a large change and gets an epic; below it blockers are enough.
 const LARGE = 4;
-const STANDARD = { ...TYPES, ...PRIORITIES, ...RISKS, [BLOCKED]: ['b60205', 'Blocked by a dependency'], [EPIC]: ['3e4b9e', 'Large change, the work is in its sub-issues'] };
+const STANDARD = { ...TYPES, ...PRIORITIES, ...RISKS, [BLOCKED]: ['b60205', 'Blocked by a dependency'], [EPIC]: ['3e4b9e', 'Large change, the work is in its sub-issues'], [HUMAN]: ['d93f0b', 'Waits for a person: a decision, access, payment or approval'] };
 // Workflow state of pull requests and claims; never part of planning.
 const RESERVED = [
   'review', 'changes-requested', 'qa', 'qa-failed', 'merge-queue', 'do-not-merge', 'needs-qa', 'skip-qa',
@@ -233,7 +235,7 @@ function readPlan(folder) {
     if (!Object.hasOwn(RISKS, issue.risk ?? '')) fail(`"risk" must be one of ${Object.keys(RISKS).join(', ')}`);
     for (const name of ['priorityWhy', 'riskWhy']) if (!issue[name]?.trim()) fail(`"${name}" is empty`);
     for (const label of issue.labels ?? []) {
-      if (has(Object.keys(STANDARD), label)) fail(`"${label}" in "labels": use type, priority, risk, epic or blockedBy`);
+      if (has(Object.keys(STANDARD), label)) fail(`"${label}" in "labels": use type, priority, risk, epic, needsHuman or blockedBy`);
       if (has(RESERVED, label)) fail(`"${label}" belongs to pull requests and running work, not to planning`);
     }
     issue.blockers = [];
@@ -252,6 +254,7 @@ function readPlan(folder) {
     }
 
     if (issue.number) {
+      if (issue.needsHuman) fail('"needsHuman" is for new issues; ask on an existing one with the claim-issue skill, so that the question is there too');
       if (issue.file || issue.title) fail('an existing issue keeps its title and text; remove "title" and "file"');
       continue;
     }
@@ -271,6 +274,7 @@ function readPlan(folder) {
     if (sections['Acceptance criteria']?.trim() && !/^- \[ \] \S/m.test(sections['Acceptance criteria'])) {
       fail('"Acceptance criteria" has no "- [ ]" line');
     }
+    if (issue.needsHuman && /^\W*none\b/i.test(sections['Open questions']?.trim() ?? '')) fail('"needsHuman" without a question under "Open questions"');
     if (issue.body.includes('TODO:')) fail('a "TODO:" of the template is still there');
     if (issue.body.includes(OPEN)) fail('leave out the order section, it is written from "blockedBy"');
     const polish = polishWords(issue.body);
@@ -400,7 +404,7 @@ function lookAtGitHub(read, created) {
 }
 
 const stepOf = (issue) => (issue.epic ? 'epic' : issue.step);
-const labelsOf = (issue) => [issue.type, issue.priority, issue.risk, ...(issue.epic ? [EPIC] : []), ...(issue.labels ?? [])];
+const labelsOf = (issue) => [issue.type, issue.priority, issue.risk, ...(issue.epic ? [EPIC] : []), ...(issue.needsHuman ? [HUMAN] : []), ...(issue.labels ?? [])];
 const show = (ref) => ref.key ?? `${ref.repo}#${ref.number}`;
 const cell = (text) => String(text).replace(/\|/g, '\\|');
 

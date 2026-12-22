@@ -1,6 +1,6 @@
 ---
 name: frontend-review
-description: Reviews Vue, React, Astro, Tailwind/UnoCSS and Playwright changes using four specialist checklists (accessibility, frontend quality, layout/performance, and test coverage). Use before committing or opening a PR for frontend changes. Delegates checks in parallel when subagents are available; otherwise runs them sequentially. Applies high-confidence fixes, proposes medium-risk fixes, and reports low-priority findings.
+description: Reviews Vue, React, Astro, Tailwind/UnoCSS and Playwright changes using four specialist checklists (accessibility, frontend quality, layout/performance, and test coverage). Use before committing or opening a PR for frontend changes. Works through the checklists itself and delegates domains only on large diffs. Applies high-confidence fixes, proposes medium-risk fixes, and reports low-priority findings.
 ---
 
 # Frontend Code Review
@@ -38,9 +38,9 @@ Capture the full diff — every agent gets it for cross-file context.
 
 ## Phase 2: Run the 4 specialist reviews
 
-When the host supports subagents or delegated tasks, launch the four specialists concurrently. Give each specialist the full diff, the stack manifest, its complete domain checklist, and the output format below. If the host has no subagent capability, perform the same four reviews sequentially yourself. Do not omit a domain just because parallel delegation is unavailable.
+Cover all four domains. By default work through the checklists yourself: a subagent has to re-read the diff and the checklist, and you then read its report. Delegate only when the diff is large enough that domains are sizeable, independent pieces of work; keep the number of subagents low, brief each one completely the first time, and don't redo its work once it reports.
 
-Each agent gets: the full diff, the stack manifest, its domain checklist (read it from `ref/`, table below), and this output format:
+Each delegated specialist gets the full diff, the stack manifest, its domain checklist (read it from `ref/`, table below), and this output format, which you also use for your own findings:
 
 ```
 [Severity: Critical/High/Medium/Low] <one-line finding>
@@ -86,9 +86,4 @@ Each specialist's domain checklist lives in a reference file next to this skill.
 
 ## Provenance
 
-Patterns harvested from:
-- polo-blue catalog `feat/tire-calculator-mobile-redesign` PR (#522) — ~15 rounds, ~30 distinct findings (a11y/VRT/Vue heavy).
-- polo-blue sale `fix/navbar-size-mismatch-catalog` PR (#91) — 4 rounds, ~25 findings around Astro drawer + i18n race + global rule duplication + dead-CSS porting from sibling project.
-- polo-blue sale `feat/drawer-recent-items` PR (#94) — 2 rounds, hot-path bloat + safe locale narrowing + redundant top-level await + URL helper consistency.
-
-Cross-checked against recurring patterns in earlier VRT/Vue PRs. Update this file when a new pattern emerges from a real review that wasn't in here.
+The checklists come from findings in earlier Vue, Astro and visual-regression PRs. Update this file when a review turns up a pattern that isn't in here.

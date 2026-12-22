@@ -1,6 +1,6 @@
 ---
 name: laravel-review
-description: Reviews Laravel, Filament v5 and Livewire changes using seven concrete specialist checklists (migrations, Eloquent, Filament, security, modern PHP, frontend/Livewire, and testing). Use before committing or opening a PR in a Laravel project. Delegates checks in parallel when subagents are available; otherwise runs them sequentially. Applies Critical/High fixes, proposes Medium fixes, and reports Low findings.
+description: Reviews Laravel, Filament v5 and Livewire changes using seven concrete specialist checklists (migrations, Eloquent, Filament, security, modern PHP, frontend/Livewire, and testing). Use before committing or opening a PR in a Laravel project. Works through the checklists itself and delegates domains only on large diffs. Applies Critical/High fixes, proposes Medium fixes, and reports Low findings.
 ---
 
 # Laravel/Filament Code Review
@@ -42,9 +42,9 @@ Capture the FULL diff — every agent gets the complete diff so they have cross-
 
 ## Phase 2: Run the 7 specialist reviews
 
-When the host supports subagents or delegated tasks, launch the seven specialists concurrently. Give each specialist the full diff, the stack manifest, its complete domain checklist, and the output format below. If the host has no subagent capability, perform the same seven reviews sequentially yourself. Do not omit a domain just because parallel delegation is unavailable.
+Cover all seven domains. By default work through the checklists yourself: a subagent has to re-read the diff and the checklist, and you then read its report. Delegate only when the diff is large enough that domains are sizeable, independent pieces of work; keep the number of subagents low, brief each one completely the first time, and don't redo its work once it reports.
 
-Each agent gets:
+Each delegated specialist gets:
 1. The full diff
 2. The stack manifest from Phase 0
 3. Their domain-specific checklist (Read it from `ref/`, table below)
@@ -68,7 +68,7 @@ For each specialist review, use this preamble:
 > - **Why it matters** (1-2 sentences)
 > - **Suggested fix** (concrete code or instruction; avoid hand-waving)
 >
-> If you find nothing in your domain, say "No findings". Don't pad. Stay under 600 words.
+> If you find nothing in your domain, say "No findings". Don't pad.
 
 ### Agent checklists (reference files)
 
@@ -134,5 +134,5 @@ Low (skipped, run again with --fix-low):
 
 - Argument `--fix-low`: when invoked with `--fix-low`, run the same phases but auto-apply Low findings too (same policy as Critical/High).
 - Run this before a general-purpose cleanup pass: this skill covers Laravel-specific correctness and security patterns, while generic cleanup focuses on reuse, quality, and efficiency. They complement one another.
-- This skill is informed by ~182 real Copilot/CodeRabbit findings in the pull requests of two production Laravel + Filament apps. Patterns are concrete, not principles. The skill itself is iterated when Copilot catches something we missed — every miss → new checklist entry with a pinpoint "Real example" reference. Entries in `ref/testing.md` marked "Measured" come from repeated runs of the same browser tests in two of these apps instead.
+- The checklists come from real Copilot and CodeRabbit findings in earlier Laravel and Filament PRs. When a reviewer catches something this skill missed, add a checklist entry with a pinpoint "Real example" reference. Entries in `ref/testing.md` marked "Measured" come from repeated runs of the same browser tests in two apps instead.
 - If the repository defines an additional project-local skill, invoke it after this review for repository-specific conventions.

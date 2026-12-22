@@ -31,9 +31,9 @@ Use capability language such as:
 When a host exposes different tool names, map the capability to the host's
 equivalent. Never invent a tool that the host does not provide.
 
-If parallel subagents are unavailable, perform the same specialist checks
-sequentially. If a browser, terminal, or runtime is unavailable, state what
-could not be verified and provide the strongest useful result possible.
+If subagents are unavailable, perform the same specialist checks yourself.
+If a browser, terminal, or runtime is unavailable, state what could not be
+verified and provide the strongest useful result possible.
 
 ## Platform adapters
 

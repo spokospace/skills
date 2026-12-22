@@ -162,7 +162,7 @@ public function adminUser(): mixed
 8. **Repeater with BelongsToMany** — `Repeater::make()->relationship()` does NOT work. Use `CheckboxList` or `Select::make()->multiple()->relationship()`.
 9. **`->grid()` vs `->columns()` on Repeater/RepeatableEntry** — `->grid(2)` arranges **items** in 2 columns; `->columns(2)` arranges **fields inside** each item.
 10. **Top-level Grid at 50% width** — always add `->columnSpanFull()` to top-level layout components in resource forms.
-11. **`->tenantProfile()` requires `EditTenantProfile`, not `Page`**
+11. **`->tenantProfile()` requires `EditTenantProfile`, not `Page`** — `->tenantProfile(MyPage::class)` fails with `BadMethodCallException: getLabel does not exist` if `MyPage` extends `Filament\Pages\Page`. The tenant profile page MUST extend `Filament\Pages\Tenancy\EditTenantProfile` and implement `public static function getLabel(): string`. If you just want a link in the tenant menu, use `->tenantMenuItems([Action::make(...)->url(...)])` instead.
 12. **Table action method names changed in v5** — `actions()` is gone; the v5 methods are:
     - `->recordActions([...])` — per-row actions (replaces old `->actions()`)
     - `->bulkActions([...])` — bulk actions (wraps in BulkActionGroup)
@@ -174,7 +174,8 @@ public function adminUser(): mixed
     ```php
     use Filament\Support\Enums\Operation;
     TextInput::make('slug')->visibleOn(Operation::Create)
-    ``` — `->tenantProfile(MyPage::class)` fails with `BadMethodCallException: getLabel does not exist` if `MyPage` extends `Filament\Pages\Page`. The tenant profile page MUST extend `Filament\Pages\Tenancy\EditTenantProfile` and implement `public static function getLabel(): string`. If you just want a link in the tenant menu, use `->tenantMenuItems([Action::make(...)->url(...)])` instead.
+    ```
+16. **Two fields with the same name in one schema** — e.g. a `TextInput` and a `Select` both `::make('value')` in a repeater. Even with different `->visible()` conditions they share one state, and the last one overwrites the first. Use unique names and map them in `mutateRelationshipDataBeforeFillUsing()` / `mutateRelationshipDataBeforeCreateUsing()`.
 
 ## Safety Rules
 

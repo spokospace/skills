@@ -35,8 +35,10 @@ before(async () => {
       response.writeHead(302, { location: '/login?redirect_to=%2Faccount' }).end();
       return;
     }
-    // /app answers at its own address and sends a visitor without a session to the sign-in page from a script.
-    const late = path === '/app' && !signedIn ? '<script>setTimeout(() => location.replace("/login"), 300)</script>' : '';
+    // These answer at their own address and send a visitor without a session to the sign-in page from a script:
+    // /app-early while the page is being scrolled, /app in the wait after that.
+    const delay = { '/app-early': 100, '/app': 800 }[path];
+    const late = delay && !signedIn ? `<script>setTimeout(() => location.replace("/login"), ${delay})</script>` : '';
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     if (path === '/layout') {
       response.end(LAYOUT_PAGE);
@@ -126,11 +128,14 @@ test('a session the site does not accept stops the run instead of picturing the 
 });
 
 test('a page that sends the browser to the sign-in page from a script is refused too', { skip }, async () => {
-  const { code, output, files, requests } = await shots('late', { state: session('expired'), page: '/app' });
-  assert.equal(code, 1, output);
-  assert.match(output, /\/app: the browser ended on http:\/\/127\.0\.0\.1:\d+\/login, so the session in QA_STORAGE_STATE was not accepted/);
-  assert.deepEqual(files, []);
-  assert.ok(requests.includes('/app false') && requests.includes('/login false'), requests.join(', '));
+  for (const page of ['/app', '/app-early']) {
+    const { code, output, files, requests } = await shots(`late${page.slice(1)}`, { state: session('expired'), page });
+    assert.equal(code, 1, output);
+    assert.match(output, new RegExp(`${page}: the browser ended on http://127\\.0\\.0\\.1:\\d+/login, so the session in QA_STORAGE_STATE was not accepted`));
+    assert.doesNotMatch(output, /\n\s+at /, 'no stack trace');
+    assert.deepEqual(files, []);
+    assert.ok(requests.includes(`${page} false`) && requests.includes('/login false'), requests.join(', '));
+  }
   // With the session the same page stays where it is and is pictured.
   const signedIn = await shots('late-signed-in', { state: session('tester-session-1'), page: '/app' });
   assert.equal(signedIn.code, 0, signedIn.output);

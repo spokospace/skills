@@ -64,22 +64,23 @@ const SETS = {
   },
 };
 
-/* The frame of the cards on spoko.space: a thin outline, and the accent around the two cut
-   corners, thinner where it runs on along the edges. */
+/* The frame of the cards on spoko.space: a thin outline, and the accent on the outside of
+   the two cut corners. */
 function frame(width, height, cut, stub) {
   const w = width - 1, h = height - 1;
-  // The accent runs parallel to the edge, `out` pixels outside the card; `c` is where its bend comes.
-  const out = 7, c = cut - out * (Math.SQRT2 - 1), W = width + out, H = height + out, O = -out;
+  // One shape per corner: on the card's edge inside, `out` pixels wide along the cut, tapering to nothing at both ends.
+  const out = 7, bend = cut - out * (Math.SQRT2 - 1);
+  const corner = [[cut + stub, 0], [cut, 0], [0, cut], [0, cut + stub], [-out, bend], [bend, -out]];
+  const shape = (place) => `<path class="accent" d="M${corner.map(([x, y]) => place(x, y).join(' ')).join('L')}Z"/>`;
   return `<svg class="frame" viewBox="0 0 ${width} ${height}"><path class="outline" d="M1 1H${w - cut}L${w} ${cut + 1}V${h}H${cut + 1}L1 ${h - cut}Z"/>
-    <path class="accent stub" d="M${width - c - stub} ${O}H${width - c}M${W} ${c}V${c + stub}M${O} ${height - c - stub}V${height - c}M${c} ${H}H${c + stub}"/>
-    <path class="accent" d="M${width - c} ${O}L${W} ${c}M${O} ${height - c}L${c} ${H}"/></svg>`;
+    ${shape((x, y) => [width - x, y])}${shape((x, y) => [x, height - y])}</svg>`;
 }
 
 /* Three sets as three cards of one deck, each in its own color. */
 function hubScene(theme) {
   const card = (color, icon, title, skills) => {
     const c = COLORS[color][theme];
-    return `<div class="set" style="--c:${c.a};--f:${c.from};--t:${c.to}">${frame(730, 220, 36, 20)}<i>${logo(icon)}</i><div><h3>${title}</h3><p>${skills}</p></div></div>`;
+    return `<div class="set" style="--c:${c.a};--f:${c.from};--t:${c.to}">${frame(730, 220, 36, 34)}<i>${logo(icon)}</i><div><h3>${title}</h3><p>${skills}</p></div></div>`;
   };
   return `<div class="deck">
     ${card('violet', 'world-search', 'SEO', 'site audits, deploy checks,<br>content reviews')}
@@ -233,7 +234,7 @@ function html(set, theme, height) {
   .chip.c0{left:-44px;top:-34px}.chip.c1{right:-30px;bottom:-34px}.chip.c2{left:-70px;bottom:-34px}.chip.c3{right:-36px;top:84px}
   .panel>.deck{padding:0;height:720px;background:none;clip-path:none;display:flex;flex-direction:column;gap:30px}
   .frame{position:absolute!important;inset:0;width:100%!important;height:100%!important;fill:none;overflow:visible}
-  .frame .outline{stroke:${t.line};stroke-width:2;fill:none}.frame .accent{stroke:var(--c,${c.a});stroke-width:5;stroke-linecap:round;fill:none}.frame .stub{stroke-width:2.5;stroke-linecap:butt}
+  .frame .outline{stroke:${t.line};stroke-width:2;fill:none}.frame .accent{fill:var(--c,${c.a});stroke:none}
   .set{flex:none;height:220px;display:flex;align-items:center;gap:38px;padding:0 44px;position:relative}
   .set:before{content:'';position:absolute;inset:0;z-index:-1;background:${theme === 'dark' ? '#0a0e1e' : '#fff'};clip-path:polygon(0 0,calc(100% - 36px) 0,100% 36px,100% 100%,36px 100%,0 calc(100% - 36px))}
   .set:nth-child(1){margin:0 90px 0 0}.set:nth-child(2){margin:0 45px}.set:nth-child(3){margin:0 0 0 90px}
@@ -252,7 +253,7 @@ function html(set, theme, height) {
   .on-ascii .stage{left:1130px;top:${wide ? 268 : 500}px;width:820px;transform:${wide ? 'scale(.68)' : 'scale(.74)'} perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
   </style><body${set.ascii ? ' class="on-ascii"' : ''}>${set.ascii || set.space ? '<canvas></canvas>' : ''}
   <div class="left"><div class="eyebrow">Agent skills</div><h1>${set.name}<span>Skills</span></h1><div class="text">${set.text}</div></div>
-  <div class="stage"><div class="panel">${set.scene(theme)}${set.space ? '' : frame(820, 690, 54, 30)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
+  <div class="stage"><div class="panel">${set.scene(theme)}${set.space ? '' : frame(820, 690, 54, 44)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
   <div class="foot">${set.foot.map(([icon, label, name, cls = '']) => `<div><i class="${cls}">${logo(icon)}</i><span><small>${label}</small><strong>${name}</strong></span></div>`).join('')}
     <div class="made"><span><small>Made by</small>${logo('spoko-space')}</span></div></div>`;
 }

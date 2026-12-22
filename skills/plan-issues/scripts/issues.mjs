@@ -477,7 +477,8 @@ function apply(folder, approved) {
     const blockers = issue.blockers.map((ref) => ({ ...target(ref), why: ref.why }));
     issue.why = Object.fromEntries(blockers.map((blocker) => [text(blocker), blocker.why]));
     issue.parentText = issue.parentRef && text(target(issue.parentRef));
-    const labels = labelsOf(issue);
+    // Asked once: a person may have answered and removed the label before this plan is continued.
+    const labels = labelsOf(issue).filter((label) => label !== HUMAN || !created[issue.key]?.asked);
     if (blockers.some((blocker) => blocker.open)) labels.push(BLOCKED);
 
     if (issue.live) issue.now = issue.live;
@@ -497,6 +498,10 @@ function apply(folder, approved) {
     attempt(`#${issue.number} labels`, () => {
       const missing = setLabels(repo, issue.number, names(issue.now), labels);
       if (missing.length) throw new GitHubError(`GitHub did not set ${missing.join(', ')} (labels need triage access)`);
+      if (issue.needsHuman && !created[issue.key].asked) {
+        created[issue.key].asked = true;
+        writeFileSync(createdFile(folder), `${JSON.stringify({ plan: planId, issues: created }, null, 2)}\n`);
+      }
     });
     const own = issue.live?.id ?? created[issue.key].id;
 

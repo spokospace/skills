@@ -23,6 +23,7 @@ function setup(t, { item, ...over } = {}) {
   }));
   return {
     state: () => JSON.parse(readFileSync(file, 'utf8')),
+    set: (change) => writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...change })),
     call: (...args) => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [here('claim.mjs'), ...args, '--repo', 'o/r'], {
         encoding: 'utf8', env: { ...process.env, CLAIM_ISSUE_GH: here('fake-gh.mjs'), FAKE_GH_STATE: file },
@@ -74,6 +75,32 @@ test('a question for a person ends the claim and stops every run until it is ans
   assert.equal(gh.call('answer', '7', '--text', 'A').status, 3);
   assert.equal(gh.call('claim', '7').status, 0);
   refused(setup(t, { item: { labels: ['needs-human'], pull_request: {} } }), /waits for a person/);
+});
+
+test('a question that arrives during a claim or during the work stops the run', (t) => {
+  const starting = setup(t, { asked: true });
+  refused(starting, /waits for a person/);
+  assert.deepEqual([starting.state().comments.length, starting.state().item.labels], [0, ['needs-human']]);
+  const working = setup(t, { item: { labels: ['needs-human'] }, comments: [claimed('old')] });
+  const beat = working.call('beat', '7', '--run', 'old');
+  assert.deepEqual([beat.status, working.state().item.labels], [3, ['needs-human']]);
+  assert.match(beat.text, /release your claim/);
+  assert.equal(working.call('release', '7', '--run', 'old', '--outcome', 'x').status, 0);
+});
+
+test('repeating a question or an answer that failed halfway does not post it twice', (t) => {
+  const count = (gh, start) => gh.state().comments.filter(({ body }) => body.startsWith(start)).length;
+  const gh = setup(t, { item: { labels: ['in-progress'] }, comments: [claimed('old')], fail: 'DELETE .*labels' });
+  const ask = ['ask', '7', '--run', 'old', '--kind', 'access', '--text', 'Which server?'];
+  assert.equal(gh.call(...ask).status, 1);
+  gh.set({ fail: null });
+  assert.equal(gh.call(...ask).status, 0);
+  assert.equal(count(gh, '🙋 **Needs'), 1);
+  gh.set({ fail: 'DELETE .*labels' });
+  assert.equal(gh.call('answer', '7', '--text', 'The new one').status, 1);
+  gh.set({ fail: null });
+  assert.equal(gh.call('answer', '7', '--text', 'The new one').status, 0);
+  assert.equal(count(gh, '🙋 **Answered'), 1);
 });
 
 test('of two runs in the same second the older comment wins and the loser leaves nothing', (t) => {

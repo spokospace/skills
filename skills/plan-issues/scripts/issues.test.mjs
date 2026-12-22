@@ -113,6 +113,11 @@ test('an issue that waits for a person has the label and the question', (t) => {
   const s = setup(t, { issues: [asked], bodies: { a: none.replace('None.', 'The owner decides: 301 or 410?') } });
   assert.equal(s.apply().status, 0);
   assert.ok(s.find(1).labels.includes('needs-human'));
+  const answered = s.state();
+  answered.repos['o/r'].issues[0].labels = answered.repos['o/r'].issues[0].labels.filter((label) => label !== 'needs-human');
+  s.write(answered);
+  assert.equal(s.apply().status, 0);
+  assert.ok(!s.find(1).labels.includes('needs-human'), 'the answer survives a repeated run');
 });
 
 test('a blocker less urgent than what it blocks is pointed out', (t) => {

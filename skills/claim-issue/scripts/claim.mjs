@@ -19,6 +19,7 @@ const LABELS = {
   [LABEL]: { color: 'c5def5', description: 'An agent is working on this' },
   [HUMAN]: { color: 'd93f0b', description: 'Waits for a person: a decision, access, payment or approval' },
 };
+const WAITS = `it waits for a person ("${HUMAN}"): the question is in its comments or under "Open questions"`;
 const KINDS = ['decision', 'access', 'payment', 'approval', 'information'];
 const STALE_HOURS = 24;
 // Outsiders can comment on a public repository; only these can reserve work in it.
@@ -99,7 +100,7 @@ function obstacles(repo, number, item) {
   const found = [];
   const me = api('GET', 'user').login;
   if (item.state !== 'open') found.push({ text: 'it is closed' });
-  if (hasLabel(item, HUMAN)) found.push({ text: `it waits for a person ("${HUMAN}"): the question is in its comments or under "Open questions"` });
+  if (hasLabel(item, HUMAN)) found.push({ text: WAITS });
   const lock = omLock(repo, number, Boolean(item.pull_request));
   if (lock) found.push({ text: `an om-* skill holds ${lock}; a stalled one is retired by a person with the "claim-reset" label` });
   const others = item.assignees.filter(({ login }) => login !== me).map(({ login }) => login);
@@ -190,6 +191,7 @@ function claim(repo, number, { agent = 'an agent', branch, 'take-over': target, 
       if (live[0].id !== mine.id) throw new Taken(`another run was faster: ${describe(live[0])}`);
       const lock = omLock(repo, number, Boolean(item.pull_request));
       if (lock) throw new Taken(`an om-* skill was faster and holds ${lock}`);
+      if (hasLabel(api('GET', path), HUMAN)) throw new Taken(WAITS); // the run before asked in between
     }
     setLabel(repo, number);
   } catch (error) {
@@ -224,9 +226,13 @@ function beat(repo, number, run) {
   const body = /^Last sign of life: .*$/m.test(mine.body) ? mine.body.replace(/^Last sign of life: .*$/m, now) : `${mine.body}\n\n${now}`;
   api('PATCH', `repos/${repo}/issues/comments/${mine.id}`, { body });
   own(repo, number, run); // somebody may have taken it over in between
+  if (hasLabel(api('GET', `repos/${repo}/issues/${number}`), HUMAN)) throw new Taken(`${WAITS}\nStop, and release your claim`);
   setLabel(repo, number);
-  // Or it was released in between: then the label just set belongs to nobody.
-  if (!claims(repo, number).length) dropLabel(repo, number);
+  // Or it was released in between: then the label just set belongs to nobody, unless a new run claims it right now.
+  if (!claims(repo, number).length) {
+    dropLabel(repo, number);
+    if (claims(repo, number).length) setLabel(repo, number);
+  }
   own(repo, number, run);
   console.log(`Still yours: ${repo}#${number}`);
 }
@@ -245,14 +251,20 @@ function release(repo, number, run, outcome) {
 function ask(repo, number, run, kind, text) {
   own(repo, number, run);
   setLabel(repo, number, HUMAN);
-  api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🙋 **Needs a human: ${kind}.** ${text.trim()}` });
+  const mark = `<!-- claim-issue:ask ${run} -->`;
+  if (!list(`repos/${repo}/issues/${number}/comments`).some(({ body }) => body?.endsWith(mark))) {
+    api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🙋 **Needs a human: ${kind}.** ${text.trim()}\n\n${mark}` });
+  }
   release(repo, number, run, `waits for a person (${kind})`);
 }
 
 /** The answer goes first: without it the next run would find neither the label nor what was decided. */
 function answer(repo, number, text) {
   if (!hasLabel(api('GET', `repos/${repo}/issues/${number}`), HUMAN)) throw new Taken(`it has no "${HUMAN}" label: nothing waits for an answer`);
-  api('POST', `repos/${repo}/issues/${number}/comments`, { body: `🙋 **Answered by a person:** ${text.trim()}` });
+  const body = `🙋 **Answered by a person:** ${text.trim()}`;
+  // The same answer as the last word means a call that failed before it could remove the label.
+  const last = list(`repos/${repo}/issues/${number}/comments`).filter((one) => one.body?.startsWith('🙋')).at(-1);
+  if (last?.body !== body) api('POST', `repos/${repo}/issues/${number}/comments`, { body });
   dropLabel(repo, number, HUMAN);
   console.log(`Answered: ${repo}#${number}`);
 }

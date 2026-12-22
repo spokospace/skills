@@ -1,7 +1,7 @@
 // The facts of one page, read from the HTML the server sends (no JavaScript is run).
 
 import { bareHost, isWebAddress, strictKey } from './fetch.mjs';
-import { parse } from './parse5.min.mjs';
+import { parse } from './parse5.mjs';
 
 const NOT_TEXT = new Set(['script', 'style', 'noscript', 'template', 'svg']);
 const BLOCK = /^(address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|ol|option|p|pre|section|table|td|th|tr|ul)$/;

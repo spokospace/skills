@@ -1,4 +1,4 @@
-lib/parse5.min.mjs contains the two packages below.
+lib/parse5.mjs and lib/parse5-tokenizer.mjs contain the two packages below.
 
 == parse5 8.1.1 ==
 

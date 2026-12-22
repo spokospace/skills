@@ -30,9 +30,9 @@ const COLORS = {
     light: { a: '#0b74b0', from: '#2ba5ea', to: '#0b74b0', bg: '#f7f9fc', glow: '#bfe3fb' },
     dark: { a: '#5bb8f7', from: '#5cc3ff', to: '#0d87cd', bg: '#030620', glow: '#0a3f8f' },
   },
-  green: {
-    light: { a: '#0a7a50', from: '#18b57a', to: '#0a7a50', bg: '#f6faf7', glow: '#bdf0d8' },
-    dark: { a: '#4ade9d', from: '#5cf0b0', to: '#12a36c', bg: '#02140f', glow: '#075c41' },
+  violet: {
+    light: { a: '#6d28d9', from: '#8b5cf6', to: '#5b21d6', bg: '#faf8ff', glow: '#ddd2ff' },
+    dark: { a: '#b39dff', from: '#c4b0ff', to: '#7c3aed', bg: '#0b0520', glow: '#3f1d95' },
   },
   coral: {
     light: { a: '#c5341a', from: '#ff6a45', to: '#c5341a', bg: '#fdf8f5', glow: '#ffd9c8' },
@@ -52,7 +52,7 @@ const SETS = {
     foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
   },
   seo: {
-    color: 'green', name: 'Spoko SEO', text: 'Audit a live site, check a deploy,<br>review content and <b>filter Search<br>Console</b> with your coding agent.',
+    color: 'violet', name: 'Spoko SEO', text: 'Audit a live site, check a deploy,<br>review content and <b>filter Search<br>Console</b> with your coding agent.',
     chips: ['/site-seo-audit', '/page-quality-review', '/seo-deploy-check', '/gsc-regex'], scene: seoScene,
     foot: [['claude', 'Works in', 'Claude Code'], ['openai', 'Works in', 'Codex']],
   },
@@ -71,7 +71,7 @@ function hubScene(theme) {
     return `<div class="set" style="--c:${c.a};--f:${c.from};--t:${c.to}"><i>${logo(icon)}</i><div><h3>${title}</h3><p>${skills}</p></div></div>`;
   };
   return `<div class="deck">
-    ${card('green', 'world-search', 'SEO', 'site audits, deploy checks,<br>content reviews')}
+    ${card('violet', 'world-search', 'SEO', 'site audits, deploy checks,<br>content reviews')}
     ${card('coral', 'code', 'Laravel + Filament', 'code reviews and<br>Filament v5 conventions')}
     ${card('blue', 'checklist', 'Project work', 'specs, mockups, issues,<br>visual checks')}
   </div>`;

@@ -64,11 +64,18 @@ const SETS = {
   },
 };
 
+/* The frame of the cards on spoko.space: a thin outline, and the accent on the two cut corners. */
+function frame(width, height, cut, stub) {
+  const w = width - 2, h = height - 2;
+  return `<svg class="frame" viewBox="0 0 ${width} ${height}"><path class="outline" d="M2 2H${w - cut}L${w} ${cut + 2}V${h}H${cut + 2}L2 ${h - cut}Z"/>
+    <path class="accent" d="M${w - cut - stub} 2H${w - cut}L${w} ${cut + 2}V${cut + 2 + stub}M2 ${h - cut - stub}V${h - cut}L${cut + 2} ${h}H${cut + 2 + stub}"/></svg>`;
+}
+
 /* Three sets as three cards of one deck, each in its own color. */
 function hubScene(theme) {
   const card = (color, icon, title, skills) => {
     const c = COLORS[color][theme];
-    return `<div class="set" style="--c:${c.a};--f:${c.from};--t:${c.to}"><i>${logo(icon)}</i><div><h3>${title}</h3><p>${skills}</p></div></div>`;
+    return `<div class="set" style="--c:${c.a};--f:${c.from};--t:${c.to}">${frame(730, 220, 36, 20)}<i>${logo(icon)}</i><div><h3>${title}</h3><p>${skills}</p></div></div>`;
   };
   return `<div class="deck">
     ${card('violet', 'world-search', 'SEO', 'site audits, deploy checks,<br>content reviews')}
@@ -215,14 +222,15 @@ function html(set, theme, height) {
   .stage{position:absolute;left:1010px;top:${wide ? 92 : 236}px;width:820px;transform-origin:50% 40%;
     transform:${wide ? 'scale(.93) ' : ''}perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
   .panel{filter:drop-shadow(0 36px 60px ${t.shadow})}
-  .panel>div{position:relative;height:690px;padding:58px 52px;background:${t.line};clip-path:polygon(0 0,calc(100% - 54px) 0,100% 54px,100% 100%,54px 100%,0 calc(100% - 54px))}
-  .panel>div:before{content:'';position:absolute;inset:2px;background:${t.panel};clip-path:polygon(0 0,calc(100% - 53px) 0,100% 53px,100% 100%,53px 100%,0 calc(100% - 53px))}
+  .panel>div{position:relative;height:690px;padding:58px 52px;background:${t.panel};clip-path:polygon(0 0,calc(100% - 54px) 0,100% 54px,100% 100%,54px 100%,0 calc(100% - 54px))}
   .panel>div>*{position:relative}
   .chip{position:absolute;font:700 31px 'JetBrains Mono',monospace;padding:17px 28px;color:${theme === 'dark' ? '#04101a' : '#fff'};white-space:nowrap;
     background:${theme === 'dark' ? `linear-gradient(100deg,${c.from},${c.a})` : c.a};clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
   .chip.c0{left:-44px;top:-34px}.chip.c1{right:-30px;bottom:-34px}.chip.c2{left:-70px;bottom:-34px}.chip.c3{right:-36px;top:84px}
-  .panel>.deck{padding:0;height:720px;background:none;clip-path:none;display:flex;flex-direction:column;gap:28px}.panel>.deck:before{display:none}
-  .set{flex:1;display:flex;align-items:center;gap:38px;padding:0 44px;background:linear-gradient(90deg,var(--c) 10px,transparent 10px),${theme === 'dark' ? '#0a0e1e' : '#fff'};
+  .panel>.deck{padding:0;height:720px;background:none;clip-path:none;display:flex;flex-direction:column;gap:30px}
+  .frame{position:absolute!important;inset:0;width:100%!important;height:100%!important;fill:none;overflow:visible}
+  .frame .outline{stroke:${t.line};stroke-width:2;fill:none}.frame .accent{stroke:var(--c,${c.a});stroke-width:5;fill:none}
+  .set{flex:none;height:220px;display:flex;align-items:center;gap:38px;padding:0 44px;position:relative;background:${theme === 'dark' ? '#0a0e1e' : '#fff'};
     clip-path:polygon(0 0,calc(100% - 36px) 0,100% 36px,100% 100%,36px 100%,0 calc(100% - 36px))}
   .set:nth-child(1){margin:0 90px 0 0}.set:nth-child(2){margin:0 45px}.set:nth-child(3){margin:0 0 0 90px}
   .set i{flex:none;width:112px;height:112px;display:grid;place-items:center;color:${theme === 'dark' ? '#04101a' : '#fff'};background:linear-gradient(135deg,var(--f),var(--t));clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,20px 100%,0 calc(100% - 20px))}
@@ -240,7 +248,7 @@ function html(set, theme, height) {
   .on-ascii .stage{left:1130px;top:${wide ? 268 : 500}px;width:820px;transform:${wide ? 'scale(.68)' : 'scale(.74)'} perspective(2600px) rotateY(-9deg) rotateX(3deg) rotate(3deg)}
   </style><body${set.ascii ? ' class="on-ascii"' : ''}>${set.ascii || set.space ? '<canvas></canvas>' : ''}
   <div class="left"><div class="eyebrow">Agent skills</div><h1>${set.name}<span>Skills</span></h1><div class="text">${set.text}</div></div>
-  <div class="stage"><div class="panel">${set.scene(theme)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
+  <div class="stage"><div class="panel">${set.scene(theme)}${set.space ? '' : frame(820, 690, 54, 30)}</div>${set.chips.map((s, i) => (s ? `<div class="chip c${i}">${s}</div>` : '')).join('')}</div>
   <div class="foot">${set.foot.map(([icon, label, name, cls = '']) => `<div><i class="${cls}">${logo(icon)}</i><span><small>${label}</small><strong>${name}</strong></span></div>`).join('')}
     <div class="made"><span><small>Made by</small>${logo('spoko-space')}</span></div></div>`;
 }

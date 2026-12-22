@@ -362,7 +362,13 @@ try {
         }
         window.scrollTo({ top: 0, behavior: 'instant' });
         return y >= limit;
-      }, SCROLL_LIMIT);
+      }, SCROLL_LIMIT).catch(async (error) => {
+        // The page left while it was being scrolled: say so if it went to the sign-in page. The error comes a moment
+        // before Playwright knows the new address.
+        if (storageState) await page.waitForURL((now) => movedAway(url, now.href), { waitUntil: 'commit', timeout: 5000 }).catch(() => {});
+        stillThere(url, page);
+        throw error;
+      });
       if (capped) console.warn(`${tag} ${url} @${width}: page still growing at ${SCROLL_LIMIT} px, scrolled no further`);
       await page.waitForTimeout(1000);
       await page.evaluate(() => { // Google consent banner (production) covers the page: removed, no consent chosen

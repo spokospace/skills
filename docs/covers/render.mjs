@@ -161,7 +161,8 @@ async function drawSpace({ height, light }) {
   const OCTOPUS = ['000011110000', '001111111100', '011111111110', '111001001111', '111111111111', '000110011000', '001101101100', '110000000011'];
   const SQUID = ['00100100', '01111110', '11111111', '11011011', '11111111', '00111100', '01000010', '00100100'];
   const COLOR = light ? new Map([[CRAB, '#0f9f97'], [OCTOPUS, '#8a93a3'], [SQUID, '#2f9e3b']]) : new Map([[CRAB, '#46e0d8'], [OCTOPUS, '#a3a9b5'], [SQUID, '#5fe06a']]);
-  const canvas = document.querySelector('canvas'), out = canvas.getContext('2d');
+  const canvas = document.querySelector('canvas'), sky = canvas.getContext('2d');
+  let out = sky;
   canvas.width = 3840; canvas.height = height * 2; out.scale(2, 2);
   const at = (y, wideY) => (height < 1100 ? wideY : y);
   let state = 7; // fixed, so every run gives the same sky
@@ -180,6 +181,9 @@ async function drawSpace({ height, light }) {
   };
   invader(SQUID, 505, at(95, 62), 4, 0.8); invader(OCTOPUS, 1335, at(120, 48), 5); invader(CRAB, 1800, at(165, 78), 5);
   invader(CRAB, 1250, at(1150, 892), 4.5, 0.8); invader(OCTOPUS, 1735, at(1090, 880), 4, 0.7);
+  // The chase is next to the text, so it is dimmed as in the hero; on a layer of its own, or the ship's parts show through each other.
+  const layer = document.createElement('canvas');
+  layer.width = canvas.width; layer.height = canvas.height; out = layer.getContext('2d'); out.scale(2, 2);
   // As in the hero: the ship comes in from the left, almost level, and its few shots fade with distance.
   const hit = { x: 800, y: at(880, 688) }, ship = { x: 165, y: at(925, 712) };
   const angle = Math.atan2(hit.y - ship.y, hit.x - ship.x);
@@ -206,6 +210,7 @@ async function drawSpace({ height, light }) {
   out.shadowColor = 'rgba(57,160,244,.7)'; out.shadowBlur = 26;
   shape('#39a0f4', [[15, 0], [2, -4.5], [-9, -4], [-12, -2.5], [-12, 2.5], [-9, 4], [2, 4.5]]);
   out.shadowBlur = 0; out.fillStyle = '#dff0ff'; out.beginPath(); out.ellipse(2.5, 0, 3, 2, 0, 0, 7); out.fill();
+  sky.setTransform(1, 0, 0, 1, 0, 0); sky.globalAlpha = light ? 0.55 : 0.5; sky.drawImage(layer, 0, 0);
 }
 
 function html(set, theme, height) {

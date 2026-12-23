@@ -152,12 +152,21 @@ public function adminUser(): mixed
 
 ## Common Form Mistakes — AVOID THESE
 
-1. **Wrong namespace for layout** — `Grid`, `Section`, `Tabs`, `Fieldset`, `Flex`, `Split` → `Filament\Schemas\Components\*`, NOT `Filament\Forms\Components\*`.
+1. **Wrong namespace for layout** — `Grid`, `Section`, `Tabs`, `Fieldset`, `Flex` → `Filament\Schemas\Components\*`, NOT `Filament\Forms\Components\*`. There is no `Split` in schemas: use `Flex`. `Split` exists only as a table column layout, `Filament\Tables\Columns\Layout\Split`.
 2. **Wrong namespace for Actions** — `Filament\Forms\Components\Actions\Action` does NOT exist in v5. Use `Filament\Actions\Action` everywhere.
 3. **`Filament\Tables\Actions\Action` does NOT exist** — use `Filament\Actions\Action` for ALL actions.
 4. **`modifyStateUsing()` does NOT exist in v5** — use model mutators or `->afterStateUpdated()`.
-5. **Empty string as option key** — `['' => '── Separator ──']` can be selected. Use `['__separator__' => '── Other ──']` + `->disableOptionWhen(fn ($value) => $value === '__separator__')`.
-6. **Static cache in dynamic closures** — `static $cache` in `->options()` persists across Livewire re-renders. Never use when result depends on record state.
+5. **Selectable separators** — every option of a `Select`, `CheckboxList` or `Radio` can be selected and passes validation, also a visual-only one. Never use an empty key (`['' => '── Separator ──']`). Use `['__separator__' => '── Other ──']` + `->disableOptionWhen(fn ($value) => $value === '__separator__')`: it disables the option and makes validation reject it.
+6. **Queries and `static $cache` in closures of repeater items** — `->options()`, `->getOptionLabelUsing()`, `->visible()` and similar closures run for every item, so a query inside is an N+1. All items share the closure, so a plain `static $cache = null` gives every item the result of the first one. Load the data once outside the closure, or key the cache by everything the result depends on:
+    ```php
+    protected static function valueOptions(?int $categoryId): array
+    {
+        static $cache = [];
+
+        return $cache[$categoryId ?? 0] ??= Value::where('category_id', $categoryId)->pluck('name', 'id')->all();
+    }
+    ```
+    A `static` lives as long as the PHP process. Under Octane or in a queue worker it outlives the request and goes stale.
 7. **`$livewire->record` is null on create forms** — always use `$livewire->record?->` with null-safe operator.
 8. **Repeater on a `BelongsToMany` relationship deletes shared records** — never bind `Repeater::make()->relationship()` to one. It loads without an error, but it saves to the related model, not to the pivot table:
     - removing an item deletes the related record itself, for every parent that uses it, and can leave their pivot rows behind;
@@ -208,7 +217,7 @@ public function adminUser(): mixed
 - NEVER change working Filament code without checking vendor parent class signature first.
 - If CodeRabbit suggests Filament namespace changes, VERIFY with vendor files first.
 - On Windows, `shell_exec` with `%` in args fails — use `Process::run()` with array args instead.
-- When plucking IDs from BelongsToMany, use `->allRelatedIds()` instead of `->pluck('table_name.id')`.
+- When plucking IDs from BelongsToMany, use `->allRelatedIds()` instead of `->pluck('table_name.id')`. It reads the pivot table, so it does not depend on the related table's name (`CarModel` → `models`).
 - Override `getEloquentQuery()` in Resource to eager-load relationships and prevent N+1 on List/Table pages:
   ```php
   public static function getEloquentQuery(): Builder

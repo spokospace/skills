@@ -74,10 +74,10 @@
 
 ## Widget Registration
 
-New widgets MUST be registered in `AppServiceProvider.php`:
-```php
-Livewire::component('app.filament.widgets.widget-name', WidgetClass::class);
-```
+- On the dashboard: `->discoverWidgets()` or `->widgets([...])` in the panel provider.
+- On one page only: return the class from `getHeaderWidgets()` / `getFooterWidgets()` of that page.
+
+Livewire finds a widget by its class name, so `Livewire::component()` in `AppServiceProvider` is not needed. Some projects register their widgets there anyway: follow the project.
 
 ## Widget Column Layout on Pages
 
@@ -92,7 +92,7 @@ public function getHeaderWidgetsColumns(): int | array
 }
 ```
 - An integer value is normalized to `['lg' => $value]` with `['default' => 1]`
-- **WRONG**: `getColumns()` — does NOT affect the widget grid
+- `getColumns()` sets the widget grid only on the `Dashboard` page. On other pages use `getHeaderWidgetsColumns()` / `getFooterWidgetsColumns()`
 
 ### Widget Column Span
 ```php
@@ -112,11 +112,26 @@ Standard Tailwind: `'default'`, `'sm'` (640px), `'md'` (768px), `'lg'` (1024px),
 Container queries: `'@sm'`, `'@md'`, `'@lg'`, `'@xl'`, `'@2xl'`, `'@3xl'`
 
 ### Widget Visibility & discoverWidgets
-- `discoverWidgets()` auto-registers **ALL** widgets in the scanned folder to the dashboard.
-- `canView()` returning `false` **blocks ALL rendering** — including rendering via `@livewire`.
-- For page-only widgets: remove from `discoverWidgets` scope + render via `@livewire(WidgetClass::class)`.
+- `discoverWidgets()` puts **ALL** widgets of the scanned folder on the dashboard, except those with `protected static bool $isDiscovered = false`.
+- `canView()` is authorization, not placement. Where Filament renders the widget (dashboard, header, footer), `false` hides it. The widget also checks `canView()` itself and aborts with a 403: on every Livewire update (seen in 5.6 and 5.9), and in newer versions (seen in 5.11 and 5.12) on the first render too, so `@livewire(WidgetClass::class)` in a Blade view then fails the whole page.
+- **Never check the page URL or route in `canView()`.** A Livewire update goes to the Livewire endpoint, not to the page, so the first render works and every poll or action after it returns a 403:
+  ```php
+  // ❌ 403 on every update
+  public static function canView(): bool
+  {
+      return request()->is('admin/site-deploy');
+  }
+
+  // ✓ authorization only
+  public static function canView(): bool
+  {
+      return auth()->user()?->isAdmin() ?? false;
+  }
+  ```
+- For page-only widgets: set `$isDiscovered = false`, keep the class out of `->widgets([...])`, and return it from the page's `getHeaderWidgets()` / `getFooterWidgets()`.
 
 ### CSS & Caching
 ```bash
 php artisan filament:clear-cached-components && php artisan view:clear
 ```
+With a custom Tailwind theme, also run `npm run build`.

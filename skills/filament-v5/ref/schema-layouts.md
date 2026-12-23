@@ -30,15 +30,15 @@ Source of truth: `vendor/filament/filament/src/Resources/Pages/EditRecord.php:35
 
 ## Flex
 ```php
-Flex::make([...])->alignment(Alignment::Center)->verticalAlignment(VerticalAlignment::Center)
+Flex::make([
+    Section::make([...]),
+    Section::make([...])->grow(false), // keeps its own width
+])
+    ->from('md')
+    ->alignment(Alignment::Center)
+    ->verticalAlignment(VerticalAlignment::Center)
 ```
-Renders children in a flex row. `->fromBreakpoint('md')` controls when flex applies.
-
-## Split
-```php
-Split::make([...])->from('md')
-```
-Side-by-side layout with `->grow(false)` on components to prevent stretching.
+Renders children in a flex row, side by side from the `->from()` breakpoint up. Schemas have no `Split` component.
 
 ## Section
 ```php
@@ -95,7 +95,7 @@ Wizard::make([
     Wizard\Step::make('Step 2')->schema([...]),
 ])
     ->skippable()
-    ->startStep(2)
+    ->startOnStep(2)
     ->persistStepInQueryString('step')
 ```
 

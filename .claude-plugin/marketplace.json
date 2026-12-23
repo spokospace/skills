@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "Portable Agent Skills for the spokospace stack, compatible with Claude Code and other Agent Skills clients: Filament v5, Laravel and frontend code review, feature planning (research, spec, clickable mockups), GitHub issues with priorities and blockers, before/after QA screenshots, technical SEO deployment checks, whole-site SEO audits, page quality reviews, Search Console regex filters.",
-    "version": "1.8.1"
+    "version": "1.8.2"
   },
   "plugins": [
     {

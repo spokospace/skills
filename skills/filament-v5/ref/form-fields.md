@@ -127,7 +127,7 @@ Repeater::make('items')
     ->simple(TextInput::make('name'))
     ->minItems(1)->maxItems(10)
     ->defaultItems(3)
-    ->relationship('items')
+    ->relationship('items') // HasMany or MorphMany; a BelongsToMany deletes shared records, see mistake 8 in SKILL.md
     ->orderColumn('sort')
     ->columns(2)      // grid layout for fields INSIDE each item
     ->grid(2)         // grid layout for ITEMS themselves (cards in columns)

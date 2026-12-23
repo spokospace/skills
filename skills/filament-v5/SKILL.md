@@ -159,7 +159,33 @@ public function adminUser(): mixed
 5. **Empty string as option key** — `['' => '── Separator ──']` can be selected. Use `['__separator__' => '── Other ──']` + `->disableOptionWhen(fn ($value) => $value === '__separator__')`.
 6. **Static cache in dynamic closures** — `static $cache` in `->options()` persists across Livewire re-renders. Never use when result depends on record state.
 7. **`$livewire->record` is null on create forms** — always use `$livewire->record?->` with null-safe operator.
-8. **Repeater with BelongsToMany** — `Repeater::make()->relationship()` does NOT work. Use `CheckboxList` or `Select::make()->multiple()->relationship()`.
+8. **Repeater on a `BelongsToMany` relationship deletes shared records** — never bind `Repeater::make()->relationship()` to one. It loads without an error, but it saves to the related model, not to the pivot table:
+    - removing an item deletes the related record itself, for every parent that uses it, and can leave their pivot rows behind;
+    - editing an item changes the shared record for every parent;
+    - adding an item creates a new related record, without its pivot values;
+    - edited pivot values are not saved: silently, or with a `MassAssignmentException` when the app prevents silently discarded attributes.
+
+    To only choose records, use `CheckboxList::make()->relationship()` or `Select::make()->multiple()->relationship()`. To edit pivot columns, bind the repeater to a `HasMany` of a pivot model whose table has its own `id`:
+    ```php
+    // On Order, next to products(): BelongsToMany
+    public function orderProducts(): HasMany
+    {
+        return $this->hasMany(OrderProduct::class);
+    }
+
+    class OrderProduct extends Pivot
+    {
+        public $incrementing = true;
+    }
+
+    Repeater::make('orderProducts')
+        ->relationship()
+        ->schema([
+            Select::make('product_id')->options(fn () => Product::pluck('name', 'id'))->required(),
+            TextInput::make('quantity')->numeric()->required(),
+        ])
+    ```
+    A repeater without `->relationship()`, where the page itself fills the items and syncs the pivot, is fine too.
 9. **`->grid()` vs `->columns()` on Repeater/RepeatableEntry** — `->grid(2)` arranges **items** in 2 columns; `->columns(2)` arranges **fields inside** each item.
 10. **Top-level Grid at 50% width** — always add `->columnSpanFull()` to top-level layout components in resource forms.
 11. **`->tenantProfile()` requires `EditTenantProfile`, not `Page`** — `->tenantProfile(MyPage::class)` fails with `BadMethodCallException: getLabel does not exist` if `MyPage` extends `Filament\Pages\Page`. The tenant profile page MUST extend `Filament\Pages\Tenancy\EditTenantProfile` and implement `public static function getLabel(): string`. If you just want a link in the tenant menu, use `->tenantMenuItems([Action::make(...)->url(...)])` instead.

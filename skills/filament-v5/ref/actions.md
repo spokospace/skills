@@ -42,7 +42,7 @@ ActionGroup::make([
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 
-->bulkActions([
+->toolbarActions([
     BulkActionGroup::make([
         DeleteBulkAction::make(),
         BulkAction::make('hide')

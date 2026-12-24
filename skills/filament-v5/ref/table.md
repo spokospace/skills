@@ -63,26 +63,27 @@ BooleanColumn::make('is_active')   // alias for IconColumn->boolean()
 
 ```php
 $table
-    ->recordActions([           // per-row actions (replaces old ->actions())
+    ->headerActions([           // above the table — create, import, export
+        CreateAction::make(),
+        ImportAction::make()->importer(PostImporter::class),
+        ExportAction::make()->exporter(PostExporter::class),
+    ])
+    ->recordActions([           // per-row actions (replaces the deprecated ->actions())
         ActionGroup::make([
             ViewAction::make(),
             EditAction::make(),
             DeleteAction::make(),
         ]),
     ])
-    ->groupedBulkActions([      // bulk actions, auto-wrapped in a dropdown group
-        DeleteBulkAction::make(),
-        BulkAction::make('archive')->action(fn ($records) => ...),
-    ])
-    ->toolbarActions([          // toolbar (header) actions — create, import, export
-        CreateAction::make(),
-        ImportAction::make()->importer(PostImporter::class),
-        ExportAction::make()->exporter(PostExporter::class),
+    ->toolbarActions([          // toolbar, bulk actions included (replaces the deprecated ->bulkActions())
+        BulkActionGroup::make([
+            DeleteBulkAction::make(),
+            BulkAction::make('archive')->action(fn ($records) => ...),
+        ]),
     ])
 ```
 
-`->bulkActions([...])` still works and accepts `BulkActionGroup::make([...])` manually.
-`->toolbarActions()` replaces defining header actions on the ListRecords page when using simple resources.
+`->groupedBulkActions([...])` is a shortcut for `->toolbarActions([BulkActionGroup::make([...])])`. Both set the same list, and so does the deprecated `->bulkActions()`: the last call on a table removes the actions of the earlier ones. Use one call, or add to the list with `->pushToolbarActions([...])`.
 
 ## Filters — `Filament\Tables\Filters`
 

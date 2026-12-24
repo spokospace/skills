@@ -198,11 +198,10 @@ public function adminUser(): mixed
 9. **`->grid()` vs `->columns()` on Repeater/RepeatableEntry** — `->grid(2)` arranges **items** in 2 columns; `->columns(2)` arranges **fields inside** each item.
 10. **Top-level Grid at 50% width** — always add `->columnSpanFull()` to top-level layout components in resource forms.
 11. **`->tenantProfile()` requires `EditTenantProfile`, not `Page`** — `->tenantProfile(MyPage::class)` fails with `BadMethodCallException: getLabel does not exist` if `MyPage` extends `Filament\Pages\Page`. The tenant profile page MUST extend `Filament\Pages\Tenancy\EditTenantProfile` and implement `public static function getLabel(): string`. If you just want a link in the tenant menu, use `->tenantMenuItems([Action::make(...)->url(...)])` instead.
-12. **Table action method names changed in v5** — `actions()` is gone; the v5 methods are:
-    - `->recordActions([...])` — per-row actions (replaces old `->actions()`)
-    - `->bulkActions([...])` — bulk actions (wraps in BulkActionGroup)
-    - `->groupedBulkActions([...])` — new: multiple bulk actions, auto-wrapped in a group
-    - `->toolbarActions([...])` — new: toolbar actions (create, import, export buttons)
+12. **Table action method names changed in v5** — `actions()` and `bulkActions()` still exist but are deprecated; use:
+    - `->recordActions([...])` — per-row actions (replaces `->actions()`)
+    - `->toolbarActions([...])` — toolbar actions, bulk actions included (replaces `->bulkActions()`)
+    - `->groupedBulkActions([...])` — shortcut for `->toolbarActions([BulkActionGroup::make([...])])`. Both set the same list, so on one table the later call removes the actions of the earlier one: use only one of them.
 13. **Action modal forms use `->schema()` not `->form()`** — `->form()` still works as an alias but `->schema()` is the v5-native API. Use `->schema([...])` in all new code.
 14. **`Heroicon` enum for type-safe icons** — instead of string `'heroicon-o-home'`, use `Heroicon::OutlinedHome` from `Filament\Support\Icons\Heroicon`. Both work; enum gives IDE completion and refactor safety.
 15. **`Operation` enum for conditional form logic** — instead of `$operation === 'create'`, use `Operation::Create` from `Filament\Support\Enums\Operation`:

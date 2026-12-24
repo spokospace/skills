@@ -132,7 +132,7 @@ npx skills update
 Every version has a [tag](https://github.com/spokospace/skills/tags) that says what changed. To install a fixed version instead of the latest `main`, add the tag:
 
 ```bash
-npx skills add spokospace/skills#v1.8.1 --global --all
+npx skills add spokospace/skills#v1.8.4 --global --all
 ```
 
 ### Codex and ChatGPT desktop plugin
@@ -214,7 +214,7 @@ Agent Skills standardizes the skill format, not every agent's available tools. S
 
 ### Releasing a version
 
-1. Raise `version` in `plugin.json` and `.claude-plugin/marketplace.json` in a PR of its own (`chore(release): 1.8.0`). A new skill raises the minor version, a fix the patch version.
+1. Raise `version` in `plugin.json` and `.claude-plugin/marketplace.json`, and the tag in the install example above, in a PR of its own (`chore(release): 1.8.0`). A new skill raises the minor version, a fix the patch version.
 2. After the merge, put an annotated tag on that commit and push it: `git tag -a v1.8.0 <commit> -m "v1.8.0: what is new (#PR)"`, then `git push origin v1.8.0`.
 
 ## <img alt="" height="30" style="height:30px" src="https://github.spoko.space/icon?name=heart&color=0d87cd&circle=1&opacity=0.1" align="absmiddle" /> Credits
